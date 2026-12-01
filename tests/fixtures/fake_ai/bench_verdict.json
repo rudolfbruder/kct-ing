@@ -1,0 +1,15 @@
+{
+  "verdict": "not_effective",
+  "reason": "Steps 01 and 02 fail on ticket SD-105112: it was reset before the identity was verified, by another agent.",
+  "steps": [
+    {"step_ref": "01", "result": "fail",
+     "reason": "SD-105112 was reset at 08:04, one minute before the verification at 08:05.",
+     "citation_ids": ["p1.c1", "p1.c2"]},
+    {"step_ref": "02", "result": "fail",
+     "reason": "SD-105112 was verified by AGT-0193 but executed by AGT-0211.",
+     "citation_ids": ["p1.c1", "p1.c3"]},
+    {"step_ref": "03", "result": "pass",
+     "reason": "Every RESET_PASSWORD entry in the log has verified_by and status=Closed.",
+     "citation_ids": ["p2.c1", "p2.c2", "p2.c3"]}
+  ]
+}

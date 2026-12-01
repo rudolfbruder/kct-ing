@@ -1,0 +1,47 @@
+{
+  "_match": [
+    {
+      "regex": "Evidence: EV-01_password_reset_tickets",
+      "answer": {"findings": [
+        {"step_ref": "01", "relevance": "contradicts",
+         "summary": "SD-105112 was reset at 08:04, one minute before the identity was verified at 08:05. The other two tickets were verified first.",
+         "citations": [
+           {"document": "EV-01_password_reset_tickets_SAMPLE.pdf", "page": 1, "location": "table 'Sampled tickets', row SD-105112",
+            "quote": "SD-105112 2026-02-19 08:05 2026-02-19 08:04 AGT-0193 AGT-0211 Employee ID only"},
+           {"document": "EV-01_password_reset_tickets_SAMPLE.pdf", "page": 1, "location": "4. Notes",
+            "quote": "the reset timestamp is one minute before the verification timestamp"}
+         ]},
+        {"step_ref": "02", "relevance": "contradicts",
+         "summary": "SD-105112 was verified by AGT-0193 and executed by AGT-0211.",
+         "citations": [
+           {"document": "EV-01_password_reset_tickets_SAMPLE.pdf", "page": 1, "location": "4. Notes",
+            "quote": "executed by a different agent than the one who verified"}
+         ]},
+        {"step_ref": "03", "relevance": "not_relevant", "summary": "", "citations": []}
+      ]}
+    },
+    {
+      "regex": "Evidence: EV-05_service_desk_log_export.*\\(part 1 of",
+      "answer": {"findings": [
+        {"step_ref": "01", "relevance": "not_relevant", "summary": "", "citations": []},
+        {"step_ref": "02", "relevance": "not_relevant", "summary": "", "citations": []},
+        {"step_ref": "03", "relevance": "supports",
+         "summary": "Every RESET_PASSWORD entry on pages 1-50 has a verified_by agent and status Closed.",
+         "citations": [
+           {"document": "EV-05_service_desk_log_export_SAMPLE.pdf (pages 1-50 of 120)", "page": 1,
+            "quote": "SD-104375 2026-02-01 08:00 RESET_PASSWORD verified_by=AGT-0193 status=Closed"},
+           {"document": "EV-05_service_desk_log_export_SAMPLE.pdf (pages 1-50 of 120)", "page": 13,
+            "quote": "SD-106300 2026-01-01 08:00 RESET_PASSWORD verified_by=AGT-0193 status=Closed"},
+           {"document": "EV-05_service_desk_log_export_SAMPLE.pdf (pages 1-50 of 120)", "page": 3,
+            "quote": "SD-104999 2026-03-31 23:59 RESET_PASSWORD verified_by=AGT-0199 status=Closed"}
+         ]}
+      ]}
+    }
+  ],
+  "_default": {"findings": [
+    {"step_ref": "01", "relevance": "not_relevant", "summary": "", "citations": []},
+    {"step_ref": "02", "relevance": "not_relevant", "summary": "", "citations": []},
+    {"step_ref": "03", "relevance": "partly",
+     "summary": "The entries in this part are verified and closed.", "citations": []}
+  ]}
+}

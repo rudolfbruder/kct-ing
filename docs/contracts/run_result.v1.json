@@ -1,0 +1,300 @@
+{
+  "$defs": {
+    "CheckCounts": {
+      "properties": {
+        "verified": {
+          "default": 0,
+          "title": "Verified",
+          "type": "integer"
+        },
+        "wrong_page": {
+          "default": 0,
+          "title": "Wrong Page",
+          "type": "integer"
+        },
+        "not_found": {
+          "default": 0,
+          "title": "Not Found",
+          "type": "integer"
+        },
+        "unverifiable": {
+          "default": 0,
+          "title": "Unverifiable",
+          "type": "integer"
+        }
+      },
+      "title": "CheckCounts",
+      "type": "object"
+    },
+    "Citation": {
+      "properties": {
+        "id": {
+          "description": "ID within the run, e.g. \"p2.c1\" (2nd evidence part, 1st citation)",
+          "title": "Id",
+          "type": "string"
+        },
+        "file": {
+          "description": "The evidence file as uploaded, e.g. EV-07_access_review.docx",
+          "title": "File",
+          "type": "string"
+        },
+        "part": {
+          "description": "The document the AI read: the file itself, its PDF, or an attachment",
+          "title": "Part",
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        },
+        "location": {
+          "default": "",
+          "title": "Location",
+          "type": "string"
+        },
+        "quote": {
+          "default": "",
+          "title": "Quote",
+          "type": "string"
+        },
+        "check": {
+          "enum": [
+            "verified",
+            "wrong_page",
+            "not_found",
+            "unverifiable"
+          ],
+          "title": "Check",
+          "type": "string"
+        },
+        "found_page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For wrong_page: the page the quote is on",
+          "title": "Found Page"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "file",
+        "part",
+        "check"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
+    "EvidenceFile": {
+      "properties": {
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "parts": {
+          "description": "How many parts it was split into for the AI",
+          "title": "Parts",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "file",
+        "sha256",
+        "size",
+        "parts"
+      ],
+      "title": "EvidenceFile",
+      "type": "object"
+    },
+    "StepOutcome": {
+      "properties": {
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        },
+        "result": {
+          "enum": [
+            "pass",
+            "fail",
+            "no_evidence"
+          ],
+          "title": "Result",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "citations": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "title": "Citations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ref",
+        "result",
+        "reason"
+      ],
+      "title": "StepOutcome",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "case_reference": {
+      "title": "Case Reference",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "completed",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "started_at": {
+      "title": "Started At",
+      "type": "string"
+    },
+    "finished_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Finished At"
+    },
+    "provider": {
+      "title": "Provider",
+      "type": "string"
+    },
+    "model": {
+      "title": "Model",
+      "type": "string"
+    },
+    "label": {
+      "default": "",
+      "description": "Free name of the run, e.g. the prompt version tried",
+      "title": "Label",
+      "type": "string"
+    },
+    "prompt_hash": {
+      "description": "First 12 characters of the SHA-256 of the prompts used",
+      "title": "Prompt Hash",
+      "type": "string"
+    },
+    "verdict": {
+      "anyOf": [
+        {
+          "enum": [
+            "effective",
+            "not_effective"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Verdict"
+    },
+    "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+    },
+    "steps": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/StepOutcome"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "evidence": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/EvidenceFile"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "checks": {
+      "$ref": "#/$defs/CheckCounts",
+      "default": {
+        "verified": 0,
+        "wrong_page": 0,
+        "not_found": 0,
+        "unverifiable": 0
+      }
+    },
+    "needs_review": {
+      "default": false,
+      "description": "True when a step has no evidence, or none of its quotes was found in the evidence",
+      "title": "Needs Review",
+      "type": "boolean"
+    },
+    "error": {
+      "default": "",
+      "title": "Error",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "case_reference",
+    "status",
+    "started_at",
+    "provider",
+    "model",
+    "prompt_hash"
+  ],
+  "title": "RunResult",
+  "type": "object"
+}

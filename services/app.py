@@ -9,6 +9,8 @@ Notebook (kernel in the project folder, or see notebooks/02_hello.ipynb):
     kct.evidences.case("case-001").store([...])
     kct.assessments.assess("case-001")
     kct.database.interpretations()
+    kct.bench_cases.import_json("cases.json")      bench: cases with desired results (services/bench/)
+    kct.bench_runs.launch("KC-0472")
 
 routes/api.py uses the same object, so API and notebook run identical code.
 """
@@ -24,6 +26,8 @@ from services.control_testing.interpretation_service import InterpretationServic
 from services.database import manager as database_manager
 from services.database.contracts import CaseInterpretationRepository
 from services.assessment.assessment_service import AssessmentService
+from services.bench.case_service import CaseService
+from services.bench.run_service import RunService
 from services.importing.case_import_service import CaseImportService
 from services.evidences.docx_converter import DocxConverter
 from services.evidences.evidence_service import EvidenceService
@@ -47,6 +51,8 @@ class App:
     docx_converter: DocxConverter
     excel_converter: ExcelConverter
     msg_converter: MsgConverter
+    bench_cases: CaseService
+    bench_runs: RunService
 
 
 @lru_cache(maxsize=1)
@@ -61,6 +67,9 @@ def boot() -> App:
     evidences = EvidenceService(settings().evidences_root, docx_converter, excel_converter, msg_converter,
                                 EvidenceSplitter.from_settings(settings()))
     assessments = AssessmentService(files, database, evidences)
+    bench_cases = CaseService(database_manager.bench_repository(),
+                              EvidenceService(settings().bench_evidences_root, docx_converter, excel_converter,
+                                              msg_converter, EvidenceSplitter.from_settings(settings())))
     return App(
         files=files,
         database=database,
@@ -73,4 +82,6 @@ def boot() -> App:
         docx_converter=docx_converter,
         excel_converter=excel_converter,
         msg_converter=msg_converter,
+        bench_cases=bench_cases,
+        bench_runs=RunService(bench_cases.database, bench_cases),
     )

@@ -1,0 +1,89 @@
+{
+  "cases": [
+    {
+      "reference": "KC-0472-SAMPLE",
+      "title": "Privileged password resets, 2026 Q1 (SAMPLE)",
+      "control": "CTL-IAM-0472",
+      "desired_verdict": "not_effective",
+      "desired_reason": "Emergency reset SD-105112 was executed before the identity was verified, by another agent than the one who verified.",
+      "steps": [
+        {
+          "ref": "01",
+          "description": "For every sampled ticket, check that the identity of the user was verified before the password was reset.",
+          "desired_result": "fail",
+          "desired_reason": "SD-105112 was reset at 08:04, one minute before the verification at 08:05.",
+          "desired_evidence": [
+            {
+              "file": "EV-01_password_reset_tickets_SAMPLE.docx",
+              "location": "table 'Sampled tickets', SD-105112"
+            }
+          ]
+        },
+        {
+          "ref": "02",
+          "description": "For every sampled ticket, check that the same agent verified the identity and executed the reset.",
+          "desired_result": "fail",
+          "desired_reason": "SD-105112 was verified by AGT-0193 but executed by AGT-0211.",
+          "desired_evidence": [
+            {
+              "file": "EV-01_password_reset_tickets_SAMPLE.docx",
+              "location": "table 'Sampled tickets', SD-105112"
+            }
+          ]
+        },
+        {
+          "ref": "03",
+          "description": "Check that every password reset in the service desk log of 2026 Q1 was verified by an agent and is closed.",
+          "desired_result": "pass",
+          "desired_reason": "Every RESET_PASSWORD entry in the log has verified_by and status=Closed.",
+          "desired_evidence": [
+            {
+              "file": "EV-05_service_desk_log_export_SAMPLE.pdf",
+              "location": "all pages"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "reference": "KC-0815-SAMPLE",
+      "title": "Quarterly user access review, 2026 Q1 (SAMPLE)",
+      "control": "CTL-IAM-0815",
+      "desired_reason": "",
+      "steps": [
+        {
+          "ref": "01",
+          "description": "Check that the access review was signed off by the system owner within 10 working days after quarter end.",
+          "desired_result": "pass",
+          "desired_reason": "Signed by the system owner on 2026-04-08, within 10 working days.",
+          "desired_evidence": [
+            {
+              "file": "EV-10_access_review_signed_SAMPLE.pdf",
+              "location": "page 3, signature block"
+            }
+          ]
+        },
+        {
+          "ref": "02",
+          "description": "Check that every leaver of the quarter was removed from the system.",
+          "desired_result": "fail",
+          "desired_reason": "Two leavers (U-1043, U-1188) are still active in the user list of 2026-04-01.",
+          "desired_evidence": [
+            {
+              "file": "EV-11_user_list_SAMPLE.xlsx",
+              "location": "Sheet Users, rows 14 and 27"
+            },
+            {
+              "file": "EV-12_leavers_SAMPLE.xlsx"
+            }
+          ]
+        },
+        {
+          "ref": "03",
+          "description": "Check that the review covers all users with privileged access.",
+          "desired_result": "pass"
+        }
+      ]
+    }
+  ]
+}

@@ -43,6 +43,7 @@ says otherwise.
 | 10 | `10_evidence_case.ipynb` | Evidence of one case: upload, convert, split into the parts the assessment will send (calls and tokens) |
 | 11 | `11_assessment.ipynb` | The assessment: size check, run with progress, verdicts, exceptions, reference problems, the PDF |
 | 12 | `12_import.ipynb` | Import a control from SharePoint: ZIP (kept, sorted per case) or folder; AI picks the control details and the test plan, the rest is evidence |
+| 13 | `13_bench.ipynb` | Bench: a case with the business's desired results, a run of the AI over its evidence, result vs desired per step with checked quotes, all runs; at the end the bench as a clickable app |
 | App | `KCT_App.ipynb` (project root) | **The clickable app**: tabs for import, test steps, evidence, assessment, result; no code to type |
 | App | `KCT_App.ipynb` (project root) | **The clickable app**: tabs for import, test steps, evidence, assessment, result; no code to type |
 
@@ -418,6 +419,7 @@ too low fails the same way.
 | `KCT_BQ_DATASET` | | BigQuery dataset: `dataset` (in `KCT_PROJECT_ID`) or `project.dataset` |
 | `KCT_BQ_LOCATION` | | Dataset location, e.g. `EU` or `europe-west4`. Empty = BigQuery decides |
 | `KCT_EVIDENCES_ROOT` | `<storage>/evidences` | Evidence documents (assessment). Any folder layout below it |
+| `KCT_BENCH_EVIDENCES_ROOT` | `<storage>/bench/evidences` | Evidence of the bench cases, one folder per case reference |
 | `KCT_ASSESSMENT_MAX_TOKENS` | `32768` | Output limit per evidence part (assessment) |
 | `KCT_VERDICT_MAX_TOKENS` | `32768` | Output limit of the final verdict call |
 | `KCT_IMPORT_ROOT` | | Folder the API may import control folders from (`POST /cases/import`); empty = off |
@@ -1067,6 +1069,82 @@ as JSON).
 - The prompts are tested with the fake AI only. The first real Gemini runs
   will need prompt tuning.
 
+## Bench: reproduce the business's results
+
+The business gives, per case, the test steps, the result each step should get (pass or fail)
+and the reason, and the evidence. The bench runs the AI over the evidence and compares its
+answer with the desired one, so prompts and logic can be tuned until they agree. Code:
+`services/bench/`. Storage: `memory` or `sqlite` (BigQuery tables come later; with
+`KCT_DB_DRIVER=bigquery` the rest of the app works, and the bench says it is not ready).
+
+```python
+from services.app import boot
+from factories import BenchCaseFactory
+
+kct = boot()
+reference = BenchCaseFactory().seed(kct)            # a fake case with desired results + its evidence
+run = kct.bench_runs.launch(reference, label="poc-1", progress=print)
+run.result      # RunResult: verdict, reason, per step result, reason and checked citations
+run.score       # RunScore: desired vs AI per step, verdict match, evidence match
+```
+
+**The app** (last cell of `notebooks/13_bench.ipynb`, `BenchApp` in
+`services/presentation/bench_app.py`): pick a case at the top, then the tabs **1 Test steps** (the steps with their desired results and the last run's result; **+ New case** in the case list, **Edit**), **2 Run history** (every run; pick one to see the result vs desired per step with checked quotes), **3 Evidence** (add files), **4 New run** (live progress). **Import / export** (a button at the top) works on all cases: JSON in and out. Every button calls a plain
+method, so the same works from code.
+
+**Cases** (`kct.bench_cases`): `create`, `update`, `archive` / `restore`, `find`, `list`,
+`import_json` (create or update by reference, never deletes; the whole file is checked first),
+`export_json` (the same format), `upload_evidence`, `evidence_files` (with SHA-256). The seed
+file:
+
+```json
+{"cases": [{
+  "reference": "KC-0472",
+  "title": "Privileged password resets, 2026 Q1",
+  "control": "CTL-IAM-0472",
+  "desired_verdict": "not_effective",
+  "desired_reason": "One emergency reset was executed before identity verification.",
+  "steps": [
+    {"ref": "01",
+     "description": "Check that identity was verified before each reset.",
+     "desired_result": "fail",
+     "desired_reason": "SD-105112 was reset at 08:04, verified at 08:05.",
+     "desired_evidence": [{"file": "EV-01_tickets.docx", "location": "table, row SD-105112"}]}
+  ]
+}]}
+```
+
+A sample to start from: `docs/samples/bench_cases_SAMPLE.json` (two made-up cases, one with every field, one
+with only what is required). `desired_verdict` is optional: without it, any failing step means not effective.
+`desired_evidence` is optional; `location` is free text.
+
+**Runs** (`kct.bench_runs`): `launch` (start and wait), or `start` then `run` (for the API,
+in the background); `list`, `find`, `result`, `score`. A run:
+
+1. keeps a copy of the case and of the prompts (`prompts/bench_findings.md`,
+   `prompts/bench_verdict.md`, and their hash), so a case can be edited later and old runs
+   are still scored against what they ran on (`score().case_changed` says so);
+2. converts and splits the evidence the same way as the assessment;
+3. asks the AI per evidence part what it shows for every step, with exact quotes; only the
+   step references and descriptions are sent, never the desired results;
+4. checks every quote against the documents sent (`services/bench/quotes.py`):
+   `verified`, `wrong_page`, `not_found` or `unverifiable` (pictures, scans);
+5. asks the AI once more for the result of each step (`pass`, `fail`, `no_evidence`) and the
+   verdict, naming the citations that prove it;
+6. scores the result against the case copy and stores it.
+
+`RunResult` is the contract for other applications (later through the API). It is versioned
+(`schema_version`); its JSON Schema is `docs/contracts/run_result.v1.json`. `needs_review` is
+true when a step has no evidence or none of its quotes was found.
+
+SQLite tables: `bench_cases`, `bench_case_steps`, `bench_runs` (with the case copy, prompts,
+result and score as JSON), `bench_run_parts`, and flat `bench_run_steps` and
+`bench_citations` for plain SQL, for example:
+
+```sql
+SELECT case_reference, step_ref, quote, note FROM bench_citations WHERE "check" = 'not_found';
+```
+
 ## Branding
 
 The PDF report (and, from the demo release on, the dashboard) uses ING's colours, orange
@@ -1167,8 +1245,18 @@ services/
     references.py               ReferenceChecker: cited document/page/row must exist in what was sent
     report.py                   AssessmentReport: the read-only PDF (page 1: executive summary)
     matrix.py                   Traceability matrix: test steps x evidence files
+  bench/                        Cases with desired results; runs that try to reproduce them
+    data.py                     CaseInput / Case: test steps with desired result, reason, evidence
+    case_service.py             CaseService: create, update, archive, import/export JSON, evidence
+    run_service.py              RunService: evidence parts, AI calls, quote checks, score, save
+    agents/                     BenchFindingsAgent (per part), BenchVerdictAgent (steps + verdict)
+    quotes.py                   QuoteChecker: is the quoted text really on the cited page?
+    scoring.py                  Run vs desired results
+    contract.py                 RunResult (the contract for other apps) and RunScore
+    runs.py                     Stored runs: metadata, parts, the case copy
   presentation/notebook.py      Visual blocks for notebooks (KPIs, matrix, cards, progress)
   presentation/app.py           KctApp: the clickable app in Jupyter (ipywidgets)
+  presentation/bench_app.py     BenchApp: the bench as a clickable app in Jupyter
   presentation/app.py           KctApp: the clickable app in Jupyter (ipywidgets)
   evidences/
     evidence_service.py         EvidenceService: evidence per case, upload, units, converter choice, parts
@@ -1184,7 +1272,7 @@ services/
   database/                     Interpretation results
     contracts.py                CaseInterpretationRepository: what every driver offers
     manager.py                  Picks the driver from KCT_DB_DRIVER
-    drivers/                    memory.py (default), sqlite.py, bigquery.py
+    drivers/                    memory.py (default), sqlite.py, bigquery.py; bench_memory.py, bench_sqlite.py
   ai/                           Small Python copy of the Laravel AI SDK
     agent.py                    Agent base: instructions(), output_schema, prompt(), fake()
     attachments.py              Document.from_path()

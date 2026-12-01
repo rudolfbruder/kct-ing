@@ -53,6 +53,8 @@ class Settings:
     storage_root: Path
     # Evidence documents (assessment). Production layout unknown yet; default storage/evidences.
     evidences_root: Path
+    # Evidence of the bench cases (services/bench/), one folder per case reference.
+    bench_evidences_root: Path
     # Folders the API may import from (POST /cases/import). Empty: the API cannot import.
     import_root: str
     zip_max_mb: int          # uncompressed size of an uploaded ZIP
@@ -135,6 +137,7 @@ def settings() -> Settings:
         bq_location=os.environ.get("KCT_BQ_LOCATION", ""),
         storage_root=storage_root,
         evidences_root=Path(os.environ.get("KCT_EVIDENCES_ROOT", storage_root / "evidences")),
+        bench_evidences_root=Path(os.environ.get("KCT_BENCH_EVIDENCES_ROOT", storage_root / "bench" / "evidences")),
         import_root=os.environ.get("KCT_IMPORT_ROOT", ""),
         zip_max_mb=int(os.environ.get("KCT_ZIP_MAX_MB", "2048")),
         zip_max_files=int(os.environ.get("KCT_ZIP_MAX_FILES", "5000")),

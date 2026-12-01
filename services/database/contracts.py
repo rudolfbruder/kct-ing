@@ -8,6 +8,9 @@ from __future__ import annotations
 from typing import Dict, List, Optional, Protocol
 
 from services.assessment.data import Assessment, AssessedPart, AssessmentMetadata, StepVerdict
+from services.bench.contract import RunResult, RunScore
+from services.bench.data import Case
+from services.bench.runs import Run, RunMetadata, RunPart
 from services.control_testing.data import (
     CaseInterpretation,
     CaseInterpretationMetadata,
@@ -66,4 +69,43 @@ class AssessmentRepository(Protocol):
 
     def assessments(self, case_reference: Optional[str] = None) -> List["AssessmentMetadata"]:
         """Metadata of every assessment, newest first, optionally for one case."""
+        ...
+
+
+class BenchRepository(Protocol):
+    """Bench cases and their runs (services/bench/). Same on every driver."""
+
+    def save_case(self, case: "Case") -> None:
+        """Insert the case, or replace it (and all its steps) when the id exists."""
+        ...
+
+    def find_case(self, reference: str) -> "Case":
+        """Raises RecordNotFoundError when there is no case with this reference."""
+        ...
+
+    def cases(self, include_archived: bool = False) -> List["Case"]:
+        """Every case, by reference."""
+        ...
+
+    def create_run(self, run: "Run") -> None:
+        """A new run: its metadata, the copy of the case and the prompts."""
+        ...
+
+    def update_run(self, run_id: str, **fields) -> None:
+        """Change metadata fields (status, parts_done, error, ...)."""
+        ...
+
+    def save_run_part(self, run_id: str, part: "RunPart") -> None:
+        ...
+
+    def finish_run(self, run_id: str, result: "RunResult", score: Optional["RunScore"], **fields) -> None:
+        """Store the result and score (also as flat rows: steps, citations) and the final metadata."""
+        ...
+
+    def find_run(self, run_id: str) -> "Run":
+        """Raises RecordNotFoundError when there is no such run."""
+        ...
+
+    def runs(self, case_reference: Optional[str] = None) -> List["RunMetadata"]:
+        """Metadata of every run, newest first, optionally of one case."""
         ...
