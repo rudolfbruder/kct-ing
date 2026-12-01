@@ -47,6 +47,20 @@ numbered (`03.01_...`), with `manifest.json`. Builtin engines without packages:
 `docx_builtin.py`, `msg_builtin.py`, `xlsx_builtin.py`, `simple_pdf.py`, `ole.py`. Not yet
 used by the assessment or the bench.
 
+## Without packages (the ING machine)
+
+The ING machine has no python-docx, pypdf or Pillow, and nothing can be installed. Every path
+that runs there must work without them:
+
+- PDFs: `services/evidences/pdf_lite.py` (standard library only) reads pages and text and copies
+  page ranges. Get the classes with `pdf_classes()`: pypdf when installed, else pdf_lite. Never
+  `from pypdf import ...` directly in a service.
+- Word to PDF: the `builtin` engine (`docx_builtin.py`, `simple_pdf.py`).
+- Fake Word evidence: `factories/docx_lite.py` (`docx_document()`, `docx_cm()`); pictures from
+  `factories/images.py` fall back to `plain_png()` without Pillow.
+- `tests/test_without_packages.py` hides the packages and runs the work, a whole bench run
+  included. Add to it when a new path reads PDFs or writes Word files.
+
 ## Rules
 
 - No LibreOffice on the ING machine: everything must work without it (LibreOffice is only a

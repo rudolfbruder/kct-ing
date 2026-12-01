@@ -292,7 +292,9 @@ def _preview(document: Document) -> Document:
         try:
             import io
 
-            from pypdf import PdfReader, PdfWriter
+            from services.evidences.pdf_lite import pdf_classes
+
+            PdfReader, PdfWriter = pdf_classes()     # pypdf, or the standard-library stand-in
 
             reader = PdfReader(io.BytesIO(document.data))
             if len(reader.pages) <= PREVIEW_PAGES:

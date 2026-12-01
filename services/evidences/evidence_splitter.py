@@ -30,6 +30,7 @@ from typing import List, Optional, Tuple
 
 from services.ai.attachments import Document
 from services.evidences.units import EvidenceUnit
+from services.evidences.pdf_lite import pdf_classes
 
 # Rough token costs for estimates (Gemini: ~258-560 tokens per PDF page, more for images).
 PDF_PAGE_TOKENS = 560
@@ -134,7 +135,7 @@ class EvidenceSplitter:
         pages = _page_count(doc.data)
         if pages <= self.max_pages and len(doc.data) <= self.max_bytes:
             return [doc]
-        from pypdf import PdfReader
+        PdfReader, _ = pdf_classes()          # pypdf, or the standard-library stand-in
 
         reader = PdfReader(io.BytesIO(doc.data))
         ranges: List[Tuple[int, int]] = []
@@ -151,7 +152,7 @@ class EvidenceSplitter:
         return out
 
     def _pdf_range(self, reader, title: str, first: int, last: int, pages: int) -> List[Document]:
-        from pypdf import PdfWriter
+        _, PdfWriter = pdf_classes()
 
         writer = PdfWriter()
         for index in range(first, last):
@@ -224,9 +225,9 @@ class EvidenceSplitter:
 @lru_cache(maxsize=512)
 def _page_count(data: bytes) -> int:
     try:
-        from pypdf import PdfReader
+        PdfReader, _ = pdf_classes()
 
         return len(PdfReader(io.BytesIO(data)).pages)
     except Exception:
-        # Without pypdf (or for a damaged file) guess from the page objects in the bytes.
+        # A damaged file: guess from the page objects in the bytes.
         return max(1, len(re.findall(rb"/Type\s*/Page[^s]", data)))

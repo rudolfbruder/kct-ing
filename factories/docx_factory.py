@@ -20,10 +20,9 @@ class DocxFactory:
     name = "EV-01_password_reset_tickets_SAMPLE.docx"
 
     def make(self) -> bytes:
-        from docx import Document
-        from docx.shared import Cm
+        from factories.docx_lite import docx_cm as Cm, docx_document
 
-        doc = Document()
+        doc = docx_document()          # python-docx when installed, else the standard-library stand-in
         doc.add_heading("EV-01 Service desk tickets: password resets (SAMPLE)", level=0)
 
         paragraph = doc.add_paragraph()

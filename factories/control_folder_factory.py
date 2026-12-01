@@ -79,9 +79,9 @@ class ControlFolderFactory:
 
     @staticmethod
     def control_details() -> bytes:
-        from docx import Document
+        from factories.docx_lite import docx_document
 
-        doc = Document()
+        doc = docx_document()          # python-docx when installed, else the standard-library stand-in
         doc.add_heading("Control Details: CTL-IAM-0472 (SAMPLE)", level=0)
         rows = [("Control ID", "CTL-IAM-0472"), ("Process", "PRC-IAM-014 Privileged access management"),
                 ("Owner", "Head of IAM Operations"), ("Frequency", "Event-driven (each password reset)"),

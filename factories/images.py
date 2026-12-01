@@ -1,4 +1,8 @@
-"""Fake screenshots for the evidence factories, drawn with Pillow."""
+"""Fake screenshots for the evidence factories, drawn with Pillow.
+
+Without Pillow (the ING machine), plain_png() draws a simple picture with Python only: a
+coloured title bar and grey lines where the text would be. Enough for fake evidence.
+"""
 from __future__ import annotations
 
 from io import BytesIO
@@ -11,8 +15,11 @@ RESETS = [
 
 
 def audit_log_screenshot() -> BytesIO:
-    """A fake 'audit log' screenshot, drawn with Pillow."""
-    from PIL import Image, ImageDraw
+    """A fake 'audit log' screenshot, drawn with Pillow (a plain picture without it)."""
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return BytesIO(plain_png(900, 260, (32, 64, 128), len(RESETS) + 1))
 
     image = Image.new("RGB", (900, 260), "white")
     draw = ImageDraw.Draw(image)
@@ -31,8 +38,11 @@ def audit_log_screenshot() -> BytesIO:
 
 
 def ticket_screenshot(ticket: str, status: str = "Resolved", agent: str = "AGT-0193") -> BytesIO:
-    """A fake ServiceNow ticket screenshot, drawn with Pillow."""
-    from PIL import Image, ImageDraw
+    """A fake ServiceNow ticket screenshot, drawn with Pillow (a plain picture without it)."""
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return BytesIO(plain_png(720, 220, (41, 54, 66), 4))
 
     image = Image.new("RGB", (720, 220), (245, 246, 248))
     draw = ImageDraw.Draw(image)
@@ -49,3 +59,30 @@ def ticket_screenshot(ticket: str, status: str = "Resolved", agent: str = "AGT-0
     image.save(buffer, format="PNG")
     buffer.seek(0)
     return buffer
+
+
+def plain_png(width: int, height: int, bar: tuple, lines: int) -> bytes:
+    """A PNG with Python only: white, a coloured title bar, `lines` grey bars like text lines."""
+    import struct
+    import zlib
+
+    rows = []
+    for y in range(height):
+        if y < 34:
+            colour = bar
+        elif any(50 + 30 * i <= y < 58 + 30 * i for i in range(lines)):
+            colour = (150, 150, 150)
+        else:
+            colour = (255, 255, 255)
+        line = bytes(colour) * width
+        if 34 <= y and colour != (255, 255, 255):
+            line = bytes((255, 255, 255)) * 12 + bytes(colour) * (width * 2 // 3) + \
+                bytes((255, 255, 255)) * (width - 12 - width * 2 // 3)
+        rows.append(b"\x00" + line)
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(b"".join(rows)))
+            + chunk(b"IEND", b""))

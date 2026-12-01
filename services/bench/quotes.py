@@ -7,7 +7,7 @@ Quotes are compared after normalising both sides: lower case, every run of space
 breaks as one space, table borders ("|") and Markdown marks removed, curly quotes and dashes
 made plain. So a table row the PDF text gives one cell per line still matches the quote.
 
-    PDF     the text of the cited page (pypdf). Split PDFs carry their real page numbers in
+    PDF     the text of the cited page (pypdf, or services/evidences/pdf_lite.py without it). Split PDFs carry their real page numbers in
             the title ("(pages 49-98 of 120)"), so page 49 is the 1st page of that part.
             Found on another page: wrong_page. A part without any text (a scan): unverifiable.
     Text    the whole text (Excel and emails are sent as Markdown text).
@@ -90,7 +90,9 @@ class QuoteChecker:
         key = id(doc)
         if key not in self._pages:
             try:
-                from pypdf import PdfReader
+                from services.evidences.pdf_lite import pdf_classes
+
+                PdfReader, _ = pdf_classes()     # pypdf, or the standard-library stand-in
 
                 reader = PdfReader(io.BytesIO(doc.data))
                 self._pages[key] = [normalise(p.extract_text() or "") for p in reader.pages]
