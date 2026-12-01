@@ -66,9 +66,9 @@ sure no test reads the developer's `.env`.
 
 ## Without packages
 
-`tests/test_without_packages.py` hides python-docx, pypdf and Pillow with
-`mock.patch.dict(sys.modules, {"docx": None, "pypdf": None, "PIL": None})`, as on the ING
-machine. Make fake data that needs those packages before hiding them.
+`tests/test_without_packages.py` hides python-docx, pypdf, Pillow and reportlab, as on the ING
+machine: `mock.patch.dict(sys.modules, hidden())`, which also hides submodules already loaded
+(hiding only the top name is not enough).
 
 ## What to test for the bench
 

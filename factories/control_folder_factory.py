@@ -105,12 +105,6 @@ class ControlFolderFactory:
 
     @staticmethod
     def test_plan() -> bytes:
-        from reportlab.lib.pagesizes import A4
-        from reportlab.pdfgen import canvas
-
-        buffer = BytesIO()
-        pdf = canvas.Canvas(buffer, pagesize=A4)
-        y = A4[1] - 60
         lines = [
             ("Helvetica-Bold", 14, "Test Plan TP-PRC-IAM-014, 2026 Q1 (SAMPLE)"),
             ("Helvetica", 10, "Control under test: CTL-IAM-0472. Testing period: 1 January - 31 March 2026."),
@@ -123,6 +117,23 @@ class ControlFolderFactory:
             ("Helvetica-Bold", 11, "Exceptions"),
             ("Helvetica", 10, "Any reset before verification, or by another agent than the verifier, is an exception."),
         ]
+        try:
+            from reportlab.lib.pagesizes import A4
+            from reportlab.pdfgen import canvas
+        except ImportError:                 # no reportlab (the ING machine): our own PDF writer
+            from factories.pdf_factory import save_bytes
+            from services.evidences.simple_pdf import SimplePdf
+
+            pdf = SimplePdf(title="Test Plan (SAMPLE)")
+            pdf.new_page()
+            y = pdf.height - 60
+            for font, size, text in lines:
+                pdf.text(50, y, text, font="bold" if "Bold" in font else "regular", size=size)
+                y -= 22
+            return save_bytes(pdf)
+        buffer = BytesIO()
+        pdf = canvas.Canvas(buffer, pagesize=A4)
+        y = A4[1] - 60
         for font, size, text in lines:
             pdf.setFont(font, size)
             pdf.drawString(50, y, text)

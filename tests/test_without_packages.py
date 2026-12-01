@@ -1,4 +1,4 @@
-"""KCT on a machine without python-docx, pypdf and Pillow (as the ING machine): the stand-ins.
+"""KCT on a machine without python-docx, pypdf, Pillow and reportlab (as the ING machine).
 
 Each test hides the packages (sys.modules[name] = None makes "import name" fail), then checks
 that the work still gets done by services/evidences/pdf_lite.py and factories/docx_lite.py.
@@ -16,7 +16,13 @@ from unittest import mock
 from services.evidences.pdf_lite import PdfReader as LiteReader, PdfWriter as LiteWriter, pdf_classes
 from tests.test_bench import FakeAiTest
 
-HIDDEN = {"docx": None, "pypdf": None, "PIL": None}
+PACKAGES = ("docx", "pypdf", "PIL", "reportlab")
+
+
+def hidden() -> dict:
+    """sys.modules entries that make "import <package>" fail, submodules already loaded included."""
+    return {name: None for name in list(sys.modules) + list(PACKAGES)
+            if name.split(".")[0] in PACKAGES}
 HAS_PYPDF = importlib.util.find_spec("pypdf") is not None
 HAS_REPORTLAB = importlib.util.find_spec("reportlab") is not None
 
@@ -27,7 +33,7 @@ def words(text: str) -> str:
 
 class PdfLiteTest(unittest.TestCase):
     def test_pdf_classes_fall_back(self) -> None:
-        with mock.patch.dict(sys.modules, HIDDEN):
+        with mock.patch.dict(sys.modules, hidden()):
             self.assertEqual(pdf_classes(), (LiteReader, LiteWriter))
 
     @unittest.skipUnless(HAS_PYPDF and HAS_REPORTLAB, "needs pypdf and reportlab as the yardstick")
@@ -73,16 +79,7 @@ class PdfLiteTest(unittest.TestCase):
 class WithoutPackagesTest(FakeAiTest):
     def setUp(self) -> None:
         super().setUp()
-        if HAS_REPORTLAB:
-            # The fake 120-page log is drawn by reportlab with Pillow pictures: make it while they are
-            # there. On the ING machine such a PDF simply arrives as evidence.
-            from factories import PdfFactory
-
-            data = _log_pdf()
-            make = mock.patch.object(PdfFactory, "make", lambda self: data)
-            make.start()
-            self.addCleanup(make.stop)
-        patcher = mock.patch.dict(sys.modules, HIDDEN)
+        patcher = mock.patch.dict(sys.modules, hidden())
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -99,9 +96,16 @@ class WithoutPackagesTest(FakeAiTest):
         self.assertIn("SD-105112 2026-02-19 08:05 2026-02-19 08:04 AGT-0193 AGT-0211", text)
         self.assertIn("• Source system: ServiceNow SD", text)
 
+    def test_fake_pdfs_without_reportlab(self) -> None:
+        from factories import ControlFolderFactory, PdfFactory
+
+        log = LiteReader(PdfFactory().make())
+        self.assertEqual(len(log.pages), 120)
+        self.assertIn("SD-104375 2026-02-01 08:00 RESET_PASSWORD verified_by=AGT-0193 status=Closed",
+                      words(log.pages[0].extract_text()))
+        self.assertIn("Test Plan TP-PRC-IAM-014", LiteReader(ControlFolderFactory.test_plan()).pages[0].extract_text())
+
     def test_splitting_without_pypdf(self) -> None:
-        if not HAS_REPORTLAB:
-            self.skipTest("the fake 120-page PDF is made with reportlab")
         from factories import PdfFactory
         from services.ai.attachments import Document
         from services.evidences.evidence_splitter import EvidenceSplitter
@@ -115,8 +119,6 @@ class WithoutPackagesTest(FakeAiTest):
         self.assertEqual(len(LiteReader(parts[1].documents[0].data).pages), 50)
 
     def test_a_bench_run_without_the_packages(self) -> None:
-        if not HAS_REPORTLAB:
-            self.skipTest("the fake evidence PDF is made with reportlab")
         from factories import BenchCaseFactory
 
         cases, runs = self.services()
@@ -130,17 +132,6 @@ class WithoutPackagesTest(FakeAiTest):
         checks = {c.id: c.check for s in run.result.steps for c in s.citations}
         self.assertEqual(checks, {"p1.c1": "verified", "p1.c2": "verified", "p1.c3": "verified",
                                   "p2.c1": "verified", "p2.c2": "wrong_page", "p2.c3": "not_found"})
-
-
-_LOG = {}
-
-
-def _log_pdf() -> bytes:
-    if "pdf" not in _LOG:
-        from factories import PdfFactory
-
-        _LOG["pdf"] = PdfFactory().make()
-    return _LOG["pdf"]
 
 
 @unittest.skipUnless(importlib.util.find_spec("docx"), "python-docx is the yardstick")

@@ -22,9 +22,12 @@ class PdfFactory:
         self.pages = max(1, pages)
 
     def make(self) -> bytes:
-        from reportlab.lib.pagesizes import A4
-        from reportlab.lib.utils import ImageReader
-        from reportlab.pdfgen import canvas
+        try:
+            from reportlab.lib.pagesizes import A4
+            from reportlab.lib.utils import ImageReader
+            from reportlab.pdfgen import canvas
+        except ImportError:                 # no reportlab (the ING machine): our own PDF writer
+            return self._make_builtin()
 
         buffer = BytesIO()
         pdf = canvas.Canvas(buffer, pagesize=A4)
@@ -46,6 +49,28 @@ class PdfFactory:
         pdf.save()
         return buffer.getvalue()
 
+    def _make_builtin(self) -> bytes:
+        """The same pages with services/evidences/simple_pdf.py (Python only)."""
+        from services.evidences.simple_pdf import SimplePdf
+
+        pdf = SimplePdf(title="Service desk log export (SAMPLE)")
+        height = pdf.height
+        for page in range(1, self.pages + 1):
+            pdf.new_page()
+            pdf.text(50, height - 60, f"Service desk log export, 2026 Q1 (SAMPLE) - Page {page} of {self.pages}",
+                     font="bold", size=14)
+            y = height - 90
+            for line in range(25):
+                ticket = 104200 + (page * 25 + line) * 7
+                pdf.text(50, y, f"SD-{ticket}  2026-0{1 + page % 3}-{1 + line:02d} 08:{line:02d}  "
+                                f"RESET_PASSWORD  verified_by=AGT-0{193 + line % 4}  status=Closed", size=9)
+                y -= 14
+            if page % 10 == 0:
+                image = pdf.add_image(ticket_screenshot(f"SD-{104200 + page}").getvalue())
+                if image is not None:
+                    pdf.image(image, 50, 120, 480, 146)
+        return save_bytes(pdf)
+
     def create(self, target: Union[str, Path]) -> Path:
         path = Path(target)
         if path.suffix.lower() != ".pdf":
@@ -53,3 +78,11 @@ class PdfFactory:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(self.make())
         return path
+
+
+def save_bytes(pdf) -> bytes:
+    """A SimplePdf as bytes (SimplePdf writes to a file)."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as folder:
+        return pdf.save(Path(folder) / "out.pdf").read_bytes()

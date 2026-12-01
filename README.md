@@ -1070,13 +1070,13 @@ as JSON).
 - The prompts are tested with the fake AI only. The first real Gemini runs
   will need prompt tuning.
 
-## Without python-docx, pypdf or Pillow
+## Without python-docx, pypdf, Pillow or reportlab
 
 On a machine where they cannot be installed (the ING workbench), KCT uses its own
 standard-library stand-ins, automatically: `services/evidences/pdf_lite.py` for reading,
 splitting and quoting PDFs (instead of pypdf), the `builtin` Word engine for Word to PDF, and
-`factories/docx_lite.py` and `plain_png()` for the fake evidence (instead of python-docx and
-Pillow). Where the real packages are installed, they are used. `tests/test_without_packages.py`
+`factories/docx_lite.py`, `plain_png()` and `simple_pdf.py` for the fake evidence (instead of
+python-docx, Pillow and reportlab). The assessment's PDF report still needs reportlab. Where the real packages are installed, they are used. `tests/test_without_packages.py`
 checks it all, a whole bench run included.
 
 ## Bench: reproduce the business's results

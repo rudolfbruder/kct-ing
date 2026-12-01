@@ -57,7 +57,9 @@ that runs there must work without them:
   `from pypdf import ...` directly in a service.
 - Word to PDF: the `builtin` engine (`docx_builtin.py`, `simple_pdf.py`).
 - Fake Word evidence: `factories/docx_lite.py` (`docx_document()`, `docx_cm()`); pictures from
-  `factories/images.py` fall back to `plain_png()` without Pillow.
+  `factories/images.py` fall back to `plain_png()` without Pillow; fake PDFs (`PdfFactory`, the
+  test plan) fall back to `simple_pdf.py` without reportlab.
+- Still needs reportlab: the assessment's PDF report (`services/assessment/report.py`).
 - `tests/test_without_packages.py` hides the packages and runs the work, a whole bench run
   included. Add to it when a new path reads PDFs or writes Word files.
 
