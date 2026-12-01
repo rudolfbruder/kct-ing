@@ -55,3 +55,7 @@ venv/
 
 # OS
 .DS_Store
+
+# Local only: notes for this machine's AI assistant and the release log (AGENTS.md is shared)
+CLAUDE.md
+docs/RELEASES.md

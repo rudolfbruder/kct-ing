@@ -1,0 +1,108 @@
+# Cases and logic (the bench)
+
+The business gives, per case, the test steps, the desired result and reason per step, and the
+evidence. The bench runs the AI over the evidence and scores its answer against the desired
+one, so prompts and logic can be tuned until they agree. Code: `services/bench/`.
+
+```
+kct.bench_cases   CaseService   cases: create, update, find, list, import/export, evidence
+kct.bench_runs    RunService    runs: start, run, launch (= start + run), list, find, result, score
+```
+
+Both are built once in `services/app.py` (`boot()`). The notebook, the app and the API later
+call the same objects. Controllers and the app only call services; logic goes in services.
+
+## Rule 1: the desired results never reach the AI
+
+Only `ref` and `description` of each step are sent (`steps_for_prompt` in
+`run_service.py`). Never add `desired_*`, the case's desired verdict or reason, or anything
+derived from them to a prompt. `tests/test_bench.py` (`test_the_desired_results_never_reach_the_ai`)
+checks every prompt; keep it passing.
+
+## How a run works (`RunService`)
+
+1. `start`: stores a copy of the case (`Run.case`) and the prompts used, with their hash
+   (`prompt_hash`, first 12 characters of a SHA-256). Editing the case later does not change
+   old runs; `score()` sets `case_changed` when the case differs from the copy.
+2. Evidence is converted and split by `EvidenceService` (`units()`, `parts()`), the same as
+   the assessment. Split PDFs keep the real page numbers in the title:
+   `"EV-05.pdf (pages 49-98 of 120)"`.
+3. One call per part: `BenchFindingsAgent` (`prompts/bench_findings.md`, answer
+   `BenchFindings`): per step relevance, summary, citations (document, page, location, quote).
+4. Every quote is checked by `QuoteChecker` (`quotes.py`) against the documents of that part,
+   and gets an ID `p<part>.c<n>`.
+5. One call: `BenchVerdictAgent` (`prompts/bench_verdict.md`, answer `BenchVerdict`): result
+   per step (`pass`, `fail`, `no_evidence`), the reason, and the IDs of the citations that
+   prove it, plus the case verdict. It names IDs only, so it cannot invent new quotes; unknown
+   IDs are dropped and logged.
+6. Score (`scoring.py`) against the case copy; store everything (`finish_run`).
+
+A failed part is stored as failed and the run goes on. Any other error marks the run `failed`
+with the error text, then re-raises.
+
+## Quote checks (`services/bench/quotes.py`)
+
+| Check | Meaning |
+|---|---|
+| `verified` | The quote is on the cited page (PDF) or in the text (Excel, email) |
+| `wrong_page` | The quote is in the document, on another page (`found_page`) |
+| `not_found` | Not in the document, or the document was not sent |
+| `unverifiable` | A picture, a PDF without text (scan), or no quote |
+
+- Both sides are normalised: lower case, spaces and line breaks collapsed, `|` `*` `` ` `` `#`
+  removed, curly quotes and dashes made plain. Table rows that PDF text gives one cell per
+  line still match.
+- Only our code sets `check`, never the AI.
+- Known gap, left alone on purpose: Excel as the builtin PDF wraps narrow cells
+  (`RESET_PA|SSWORD`), so a correct quote can come back `not_found`. Do not change the Excel
+  conversion without asking.
+
+## Results and scores (`contract.py`)
+
+- `RunResult` is the contract other applications will get. It has `schema_version`
+  (`SCHEMA_VERSION`). Adding a field: raise the minor version. Renaming or removing one: raise
+  the major version and add `docs/contracts/run_result.v2.json`. After any change, regenerate
+  `docs/contracts/run_result.v1.json` (command in `docs/contracts/README.md`); a test fails
+  until it matches.
+- `needs_review` is true when a step is `no_evidence` or has no `verified` / `wrong_page`
+  citation. The verdict stays as the AI gave it.
+- `RunScore` is bench only (production has no desired results): `match` per step,
+  `verdict_match`, `evidence_match` (the AI cites a file the business named; names compared
+  without folder, extension, case, `_` vs space; `None` when the business named none).
+- `CheckCounts` counts each citation once, even when two steps use it.
+
+## Storage
+
+- `BenchRepository` (`services/database/contracts.py`); drivers `bench_memory.py` and
+  `bench_sqlite.py`; picked by `bench_repository()` in `services/database/manager.py`.
+- `KCT_DB_DRIVER=bigquery`: not built yet. `boot()` still works; the bench raises
+  `DatabaseConfigurationError` on first use. When building it, follow the existing BigQuery
+  driver: DML (`INSERT`/`UPDATE`), never streaming inserts (streamed rows cannot be updated
+  for up to 90 minutes, and runs update their progress).
+- SQLite tables: `bench_cases`, `bench_case_steps`, `bench_runs` (case copy, prompts, result
+  and score as JSON), `bench_run_parts`, and flat `bench_run_steps`, `bench_citations` for
+  plain SQL. Keep the flat tables in step with `RunResult`.
+- Runs are append-only: a new prompt or model is a new run; never overwrite an old one.
+- No migrations yet: after a schema change, delete `storage/database.sqlite`.
+
+## Tuning
+
+- Prompts live in `prompts/bench_findings.md` and `prompts/bench_verdict.md`. A changed prompt
+  changes `prompt_hash`, so runs stay comparable by hash and label.
+- Change the answer schemas (`agents/answers.py`) and the fake answers
+  (`tests/fixtures/fake_ai/bench_*.json`) together.
+
+## The app (`services/presentation/bench_app.py`, `notebooks/13_bench.ipynb`)
+
+- Tabs, all for the case chosen at the top: 1 Test steps, 2 Run history, 3 Evidence,
+  4 New run. Import / export is a header button (it is about all cases, not one).
+- Every button calls a plain method (`open_case`, `save_case`, `upload_evidence`, `run`,
+  `show_run`, `import_json`, `export_json`, `load_sample`), so it works from code and is
+  tested without a screen.
+- Show content in `ipywidgets.HTML` widgets (`_show` replaces the value). Do not display into
+  `Output` widgets: VS Code shows that content twice. Only the run's progress bar uses an
+  `Output`.
+- Errors go through `_safe`: a red note in the app, the traceback in the log.
+- Downloads are `data:` links (`_download_link`): they work in JupyterLab and VS Code
+  without a server or a file path.
+- Not in the app on purpose: archive / restore and comparing two runs.
