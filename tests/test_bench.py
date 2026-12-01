@@ -62,7 +62,8 @@ class FakeAiTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="kct-bench-"))
         env = {k: v for k, v in os.environ.items() if not k.startswith("KCT_")}
-        env.update(KCT_ENV_FILE="", KCT_AI_PROVIDER="fake", KCT_STORAGE_ROOT=str(self.tmp))
+        # NO_GCE_CHECK: google.auth does not wait for a Workbench metadata server that is not there.
+        env.update(NO_GCE_CHECK="True", KCT_ENV_FILE="", KCT_AI_PROVIDER="fake", KCT_STORAGE_ROOT=str(self.tmp))
         patcher = mock.patch.dict(os.environ, env, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)

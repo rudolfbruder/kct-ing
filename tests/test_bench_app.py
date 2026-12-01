@@ -20,16 +20,49 @@ class BenchAppTest(FakeAiTest):
         kct = App.__new__(App)
         object.__setattr__(kct, "bench_cases", cases)
         object.__setattr__(kct, "bench_runs", runs)
+        from services.playground.ask_service import AskService
+
+        object.__setattr__(kct, "ask", AskService())
         return BenchApp(kct)
 
     def test_tabs(self) -> None:
         app = self.app()
         self.assertEqual(app.titles, ["1 Test steps", "2 Run history", "3 Evidence", "4 New run"])
-        self.assertEqual(app.io_panel.layout.display, "none")          # import / export: all cases, not in a tab
+        views = lambda: (app.case_view.layout.display, app.io_panel.layout.display)   # noqa: E731
+        self.assertEqual(views(), ("", "none"))          # import / export: all cases, its own view
         app.toggle_io()
-        self.assertEqual(app.io_panel.layout.display, "")
+        self.assertEqual(views(), ("none", ""))          # never both on screen
         app.toggle_io(False)
-        self.assertEqual(app.io_panel.layout.display, "none")
+        self.assertEqual(views(), ("", "none"))
+
+    def test_settings_view(self) -> None:
+        app = self.app()
+        app.settings_button.click()
+        self.assertEqual([k for k, v in app.views.items() if v.layout.display != "none"], ["settings"])
+        self.assertEqual(app.setting_widgets["KCT_AI_PROVIDER"].value, "fake")
+        app.setting_widgets["KCT_AI_PROVIDER"].value = "gemini"            # the model list follows the provider
+        self.assertIn("gemini-2.5-flash", [v for _, v in app.setting_widgets["KCT_AI_MODEL"].options])
+        self.assertEqual(app.setting_widgets["KCT_AI_MODEL"].options[0], ("the provider's default", ""))
+        app.setting_widgets["KCT_AI_PROVIDER"].value = "fake"
+        app.setting_widgets["KCT_DOCX_ENGINE"].value = "builtin"
+        self.assertIn("Needs nothing", app.engine_note.value)              # what the engine needs
+        if "python" in app.setting_widgets["KCT_DOCX_ENGINE"].options:
+            app.setting_widgets["KCT_DOCX_ENGINE"].value = "python"
+            self.assertIn("python-docx and reportlab", app.engine_note.value)
+        app.load_settings()
+        app.setting_widgets["KCT_PDF_MAX_PAGES"].value = "25"
+        self.assertEqual(app.apply_settings(), {"KCT_PDF_MAX_PAGES": "25"})
+        self.assertIn("PDF parts of 25 pages", app.run_info.value)
+        app.setting_widgets["KCT_PDF_MAX_PAGES"].value = "lots"
+        with self.assertLogs("kct", "ERROR"):
+            app._safe(app.settings_out, app.apply_settings)
+        self.assertIn("whole number", app.settings_out.value)
+        app.setting_widgets["KCT_PDF_MAX_PAGES"].value = "25"
+        result = app.ping()                                                # the AI smoke test
+        self.assertEqual(result.answer.strip(), "5 + 2 = 7.")
+        self.assertIn("AI answered: 5 + 2 = 7.", app.settings_out.value)
+        app.settings_back.click()
+        self.assertEqual(app.case_view.layout.display, "")
 
     def test_new_case_and_edit(self) -> None:
         app = self.app()

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from services.ai.exceptions import AiConfigurationError
 from services.ai.providers.base import TextProvider
-from services.config import Settings, settings
+from services.config import Settings, detected_gcp_project, settings
 
 _providers: dict[str, TextProvider] = {}
 
@@ -36,11 +36,11 @@ def _make(name: str, config: Settings) -> TextProvider:
     if name == "gemini":
         from services.ai.providers.gemini import GeminiProvider
 
-        return GeminiProvider(config.gcp_project, config.gemini_location)
+        return GeminiProvider(config.gcp_project or detected_gcp_project(), config.gemini_location)
     if name == "anthropic":
         from services.ai.providers.anthropic import AnthropicProvider
 
         return AnthropicProvider(
-            config.anthropic_platform, config.gcp_project, config.anthropic_region
+            config.anthropic_platform, config.gcp_project or detected_gcp_project(), config.anthropic_region
         )
     raise AiConfigurationError(f"Unknown AI provider {name!r}")

@@ -35,6 +35,16 @@ Rules for app code:
 - Show content in `ipywidgets.HTML` widgets and replace their value. Displaying into
   `Output` widgets shows content twice in VS Code; use an `Output` only where a live display
   handle is needed (the progress bar).
+- Settings screen (`BenchApp`, button at the top): `services/settings_service.py`. Only fields
+  in `FIELDS` can change; secrets never; what needs a restart (database, folders) is read-only.
+  `apply()` sets the environment, clears the `settings()` cache, rebuilds AI providers and the
+  objects `boot()` made (Word engine, splitters), and puts everything back when a value is refused.
+- Offer only what works where the app runs: providers `fake` and `gemini`; Gemini models
+  listed from Vertex AI for the chosen region (`gemini_models`; a built-in list when that fails,
+  with the reason; models follow the region); EU regions prefilled (`REGIONS`, evidence stays in
+  the EU); the project from the Google login when
+  `KCT_PROJECT_ID` is empty (`detected_gcp_project`); Word engines that are installed (`docx_engines`: LibreOffice only
+  when its binary is found). Never offer an option the ING machine cannot use.
 - Space cards apart (`CARD_GAP`); the HTML widget has no gap of its own.
 - Downloads: `data:` links (`_download_link`), they work in JupyterLab and VS Code.
 - Look: `STYLE` from `app.py` (Flowbite-like CSS scoped to `.kct-app`), blocks from

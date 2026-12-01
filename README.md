@@ -428,6 +428,7 @@ too low fails the same way.
 | `KCT_PRICE_INPUT_PER_MTOK`, `KCT_PRICE_OUTPUT_PER_MTOK`, `KCT_PRICE_CURRENCY` | `0`, `0`, `USD` | Prices per million tokens, to show each assessment's cost; take them from the Vertex AI pricing page |
 | `KCT_AI_RECORD` | | Save every real answer under `demo/recordings/<name>/` |
 | `KCT_AI_REPLAY` | `demo` | Recording used by `KCT_AI_PROVIDER=replay` |
+| `KCT_DOCX_ENGINE` | `auto` | Word to PDF: `auto` (LibreOffice when installed, else `python`, else `builtin`), `libreoffice`, `python`, `builtin` |
 | `KCT_PDF_MAX_PAGES` | `50` | Evidence PDFs with more pages are split into parts |
 | `KCT_PDF_MAX_MB` | `20` | Evidence PDFs (or parts) bigger than this are split further |
 | `KCT_PDF_OVERLAP_PAGES` | `2` | Pages repeated at each cut, so nothing is lost at a page break |
@@ -1089,7 +1090,7 @@ run.score       # RunScore: desired vs AI per step, verdict match, evidence matc
 ```
 
 **The app** (last cell of `notebooks/13_bench.ipynb`, `BenchApp` in
-`services/presentation/bench_app.py`): pick a case at the top, then the tabs **1 Test steps** (the steps with their desired results and the last run's result; **+ New case** in the case list, **Edit**), **2 Run history** (every run; pick one to see the result vs desired per step with checked quotes), **3 Evidence** (add files), **4 New run** (live progress). **Import / export** (a button at the top) works on all cases: JSON in and out. Every button calls a plain
+`services/presentation/bench_app.py`): pick a case at the top, then the tabs **1 Test steps** (the steps with their desired results and the last run's result; **+ New case** in the case list, **Edit**), **2 Run history** (every run; pick one to see the result vs desired per step with checked quotes), **3 Evidence** (add files), **4 New run** (live progress). **Import / export** (a button at the top) works on all cases: JSON in and out. **Settings** (a button at the top): AI provider (fake or Gemini) and model, Google Cloud project (found from your Google login when empty) and region (EU regions prefilled; **Find models** lists the Gemini models of the chosen region), Word engine (only the installed ones), PDF splitting; **Apply** for this session, or **Apply and save to .env**; **Test AI: What is 5+2?** applies them and asks the AI one small question (`services/settings_service.py`; API keys are never shown or saved). Every button calls a plain
 method, so the same works from code.
 
 **Cases** (`kct.bench_cases`): `create`, `update`, `archive` / `restore`, `find`, `list`,

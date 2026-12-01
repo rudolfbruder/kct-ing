@@ -60,7 +60,7 @@ def boot() -> App:
     configure_logging(settings())
     files = FileService()
     database = database_manager.repository()
-    docx_converter = DocxConverter()
+    docx_converter = DocxConverter(settings().docx_engine)
     excel_converter = ExcelConverter()
     msg_converter = MsgConverter(docx_converter, excel_converter)
     interpretations = InterpretationService(files, database)

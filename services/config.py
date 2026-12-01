@@ -53,6 +53,8 @@ class Settings:
     storage_root: Path
     # Evidence documents (assessment). Production layout unknown yet; default storage/evidences.
     evidences_root: Path
+    # Word to PDF engine: auto | libreoffice | python | builtin (services/evidences/docx_converter.py).
+    docx_engine: str
     # Evidence of the bench cases (services/bench/), one folder per case reference.
     bench_evidences_root: Path
     # Folders the API may import from (POST /cases/import). Empty: the API cannot import.
@@ -105,6 +107,22 @@ def load_env_file(path: Path | None = None) -> None:
 
 
 @lru_cache(maxsize=1)
+def detected_gcp_project() -> str:
+    """The Google Cloud project of the current login, when KCT_PROJECT_ID is not set.
+
+    google.auth finds it as gcloud does: GOOGLE_CLOUD_PROJECT, the application-default
+    login, the gcloud config, or the Workbench's own project. Empty when none is found.
+    """
+    try:
+        import google.auth
+
+        _, project = google.auth.default()
+        return project or ""
+    except Exception:
+        return ""
+
+
+@lru_cache(maxsize=1)
 def settings() -> Settings:
     load_env_file()
     provider = os.environ.get("KCT_AI_PROVIDER", "gemini").lower()
@@ -137,6 +155,7 @@ def settings() -> Settings:
         bq_location=os.environ.get("KCT_BQ_LOCATION", ""),
         storage_root=storage_root,
         evidences_root=Path(os.environ.get("KCT_EVIDENCES_ROOT", storage_root / "evidences")),
+        docx_engine=os.environ.get("KCT_DOCX_ENGINE", "auto").lower(),
         bench_evidences_root=Path(os.environ.get("KCT_BENCH_EVIDENCES_ROOT", storage_root / "bench" / "evidences")),
         import_root=os.environ.get("KCT_IMPORT_ROOT", ""),
         zip_max_mb=int(os.environ.get("KCT_ZIP_MAX_MB", "2048")),

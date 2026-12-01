@@ -95,7 +95,8 @@ with the error text, then re-raises.
 ## The app (`services/presentation/bench_app.py`, `notebooks/13_bench.ipynb`)
 
 - Tabs, all for the case chosen at the top: 1 Test steps, 2 Run history, 3 Evidence,
-  4 New run. Import / export is a header button (it is about all cases, not one).
+  4 New run. Import / export is a header button that switches to a view of its own (it is
+  about all cases, not one); the case view and the import view are never shown together.
 - Every button calls a plain method (`open_case`, `save_case`, `upload_evidence`, `run`,
   `show_run`, `import_json`, `export_json`, `load_sample`), so it works from code and is
   tested without a screen.

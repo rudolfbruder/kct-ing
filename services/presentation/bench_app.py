@@ -13,8 +13,8 @@ One case at a time (chosen at the top):
     3 Evidence        the case's evidence files; add more
     4 New run         a new run with a live progress bar
 
-Import / export (a button in the header, for all cases, not one): cases as JSON (the seed
-format), in and out.
+Import / export (a button in the header, for all cases, not one) is a view of its own: it
+replaces the case view until "Back to cases". Cases as JSON (the seed format), in and out.
 
 What the app shows is written into HTML widgets (replaced, never appended), so nothing is
 shown twice; only the progress bar of a run uses an Output.
@@ -140,8 +140,9 @@ class BenchApp:
         self.run_button = w.Button(description="Run", icon="play")
         self.run_button.on_click(lambda _: self._safe(self.run_out, self.run, self.label_input.value))
         self.run_out = w.Output()
+        self.run_info = w.HTML()
         self._style(self.label_input, primary=[self.run_button])
-        run_panel = w.VBox([w.HBox([self.label_input, self.run_button]), self.run_out])
+        run_panel = w.VBox([self.run_info, w.HBox([self.label_input, self.run_button]), self.run_out])
 
         # 4 Results
         self.run_picker = w.Dropdown(description="Run", layout=w.Layout(width="70%"), style={"description_width": "initial"})
@@ -168,8 +169,8 @@ class BenchApp:
                                       tooltip="Put the sample file in the box below, to read or change before importing")
         self.sample_button.on_click(lambda _: self._safe(self.io_out, self.load_sample))
         self._style(self.sample_button)
-        self.io_close_button = w.Button(description="Close", icon="times")
-        self.io_close_button.on_click(lambda _: self.toggle_io(False))
+        self.io_close_button = w.Button(description="Back to cases", icon="arrow-left")
+        self.io_close_button.on_click(lambda _: self.show_view("cases"))
         self._style(self.io_close_button)
         self.io_panel = w.VBox([
             w.HTML("<div class='kct-section'>Import / export: all cases as JSON (the seed format)</div>"
@@ -178,11 +179,17 @@ class BenchApp:
             w.HTML(_sample_link()),
             w.HBox([self.json_upload, self.import_button, self.sample_button]), self.json_text,
             w.HBox([self.import_text_button, self.export_button, self.io_close_button]), self.io_out,
-        ], layout=w.Layout(display="none", border="1px solid #E5E7EB", padding="12px"))
+        ], layout=w.Layout(display="none", border="1px solid #E5E7EB", padding="16px"))
         self.io_panel.add_class("kct-panel")
         self.io_button = w.Button(description="Import / export", icon="exchange")
         self.io_button.on_click(lambda _: self.toggle_io())
         self._style(self.io_button)
+
+        # Settings (its own view): what the next run uses
+        self._build_settings()
+        self.settings_button = w.Button(description="Settings", icon="cog")
+        self.settings_button.on_click(lambda _: self.show_view("settings"))
+        self._style(self.settings_button)
 
         self.titles = ["1 Test steps", "2 Run history", "3 Evidence", "4 New run"]
         self.tabs = w.Tab(children=[case_panel, history_panel, evidence_panel, run_panel])
@@ -193,10 +200,15 @@ class BenchApp:
             panel.add_class("kct-panel")
 
         banner = w.HTML(show.banner(title, "Cases with the business's desired results; can the AI reproduce them?").data)
-        self.widget = w.VBox([w.HTML(STYLE), banner,
-                              w.HBox([self.case_picker, self.refresh_button, self.io_button]),
-                              self.io_panel, self.tabs])
+        # Views, one on screen at a time: the work on one case, Import / export (all cases), Settings.
+        self.case_view = w.VBox([w.HBox([self.case_picker, self.refresh_button, self.io_button,
+                                         self.settings_button]), self.tabs])
+        self.case_view.layout.display = ""
+        self.case_view.add_class("kct-panel")
+        self.views = {"cases": self.case_view, "io": self.io_panel, "settings": self.settings_panel}
+        self.widget = w.VBox([w.HTML(STYLE), banner, self.case_view, self.io_panel, self.settings_panel])
         self.widget.add_class("kct-app")
+        self._show_run_info()
         self.refresh_cases()
 
     def _ipython_display_(self) -> None:
@@ -460,10 +472,197 @@ class BenchApp:
 
     # --- import / export -----------------------------------------------------------------
 
+    def show_view(self, name: str) -> None:
+        """Show one view: "cases", "io" (Import / export) or "settings"; hide the others."""
+        if name not in self.views:
+            raise ValueError(f"No view {name!r}")
+        for key, view in self.views.items():
+            view.layout.display = "" if key == name else "none"
+        if name == "settings":
+            self.load_settings()
+
     def toggle_io(self, show_it: Optional[bool] = None) -> None:
-        """Open or close the Import / export panel (above the tabs)."""
+        """Switch between the case view and the Import / export view."""
         visible = self.io_panel.layout.display != "none"
-        self.io_panel.layout.display = "" if (not visible if show_it is None else show_it) else "none"
+        self.show_view("io" if (not visible if show_it is None else show_it) else "cases")
+
+    # --- settings ------------------------------------------------------------------------
+
+    def _build_settings(self) -> None:
+        from services.settings_service import FIELDS, SettingsService
+
+        w = self.w
+        self.settings_service = SettingsService()
+        self.setting_widgets = {}
+        rows, group = [], None
+        for field in FIELDS:
+            if field.group != group:
+                group = field.group
+                rows.append(w.HTML(f"<div class='kct-section' style='margin-top:10px'>{escape(group)}</div>"))
+            common = dict(description=field.label, style={"description_width": "260px"}, layout=w.Layout(width="70%"))
+            if field.kind == "choice":
+                widget = w.Dropdown(options=list(field.choices), **common)
+            elif field.kind == "model":
+                widget = w.Dropdown(options=[("the provider's default", "")], **common)
+            elif field.kind == "engine":
+                from services.settings_service import docx_engines
+
+                widget = w.Dropdown(options=docx_engines(), **common)
+            elif field.kind == "region":
+                widget = w.Dropdown(options=list(field.choices), **common)
+            else:
+                widget = w.Text(**common)
+            self._style(widget)
+            self.setting_widgets[field.key] = widget
+            rows.append(widget)
+            if field.kind == "model":
+                self.models_button = w.Button(description="Find models", icon="search",
+                                              tooltip="Ask Vertex AI which Gemini models the chosen region offers")
+                self.models_button.on_click(lambda _: self._safe(self.settings_out, self.find_models))
+                self.models_note = w.HTML()
+                self._style(self.models_button)
+                rows.append(w.HBox([w.HTML("", layout=w.Layout(width="266px")), self.models_button, self.models_note]))
+            if field.help:
+                rows.append(w.HTML(f"<div style='color:{GREY};font-size:12px;margin:-4px 0 4px 266px'>"
+                                   f"{escape(field.help)}</div>"))
+            if field.kind == "engine":                 # what the chosen engine needs, updated on change
+                from services.settings_service import ENGINE_NOTES
+
+                self.engine_note = w.HTML()
+                show_note = lambda name: setattr(self.engine_note, "value", (   # noqa: E731
+                    f"<div style='font-size:12px;margin:0 0 4px 266px;padding:6px 10px;background:{GREY_BG};"
+                    f"border-radius:6px'><b>{escape(name or '')}</b>: {escape(ENGINE_NOTES.get(name, ''))}</div>"))
+                widget.observe(lambda change: show_note(change["new"]), names="value")
+                show_note(widget.value)
+                rows.append(self.engine_note)
+        self.setting_widgets["KCT_AI_PROVIDER"].observe(lambda change: self._provider_changed(change["new"]),
+                                                       names="value")
+        self.setting_widgets["KCT_LOCATION"].observe(lambda change: self._region_changed(change["new"]),
+                                                    names="value")
+        self.apply_button = w.Button(description="Apply", icon="check",
+                                     tooltip="Use these settings from now on, in this session")
+        self.apply_button.on_click(lambda _: self._safe(self.settings_out, self.apply_settings))
+        self.save_button_env = w.Button(description="Apply and save to .env", icon="save",
+                                        tooltip="Also keep them for next time (other lines of .env stay)")
+        self.save_button_env.on_click(lambda _: self._safe(self.settings_out, self.apply_settings, True))
+        self.ping_button = w.Button(description="Test AI: What is 5+2?", icon="bolt",
+                                    tooltip="Apply the settings on the screen, then ask the AI one small question")
+        self.ping_button.on_click(lambda _: self._safe(self.settings_out, self.ping))
+        self.settings_back = w.Button(description="Back to cases", icon="arrow-left")
+        self.settings_back.on_click(lambda _: self.show_view("cases"))
+        self.settings_out = w.HTML()
+        self.settings_info = w.HTML()
+        self._style(self.save_button_env, self.ping_button, self.settings_back, primary=[self.apply_button])
+        self.settings_panel = w.VBox(
+            [w.HTML("<div class='kct-section'>Settings: what the next run uses</div>"
+                    f"<div style='color:{GREY};font-size:12px'>Apply works right away, in this session. "
+                    "'Apply and save to .env' also keeps them for next time. API keys are never shown or "
+                    "saved here.</div>")]
+            + rows + [w.HBox([self.apply_button, self.save_button_env, self.ping_button, self.settings_back]),
+                      self.settings_out, self.settings_info],
+            layout=w.Layout(display="none", border="1px solid #E5E7EB", padding="16px"))
+        self.settings_panel.add_class("kct-panel")
+
+    def load_settings(self) -> dict:
+        """Fill the settings screen with the values in use."""
+        values = self.settings_service.values()
+        provider = self.setting_widgets["KCT_AI_PROVIDER"]
+        for key in ("KCT_AI_PROVIDER", "KCT_DOCX_ENGINE", "KCT_LOCATION"):   # set in .env, not offered here
+            widget = self.setting_widgets[key]
+            if values[key] not in widget.options:
+                widget.options = list(widget.options) + [values[key]]
+        self._provider_changed(values["KCT_AI_PROVIDER"], keep=True, model=values["KCT_AI_MODEL"])
+        for key, widget in self.setting_widgets.items():
+            widget.value = values[key]
+        self.settings_out.value = ""
+        rows = [[escape(k), f"<code>{escape(v)}</code>"] for k, v in self.settings_service.info().items()]
+        self._show(self.settings_info, _html(
+            f"<div style='{CARD_GAP}'><div style='font-weight:600;margin-bottom:6px'>Needs a restart to change "
+            "(set in .env)</div>" + _table(["", ""], rows) + "</div>"))
+        return values
+
+    def apply_settings(self, save: bool = False) -> dict:
+        """Use the values on the screen (and save them to .env when `save`). Returns what changed."""
+        values = {key: widget.value for key, widget in self.setting_widgets.items()}
+        if save:
+            before = self.settings_service.values()
+            path = self.settings_service.save_env(values, self.kct)
+            changed = {k: v for k, v in values.items() if before.get(k) != str(v).strip()}
+            note = f"Saved to {path}. "
+        else:
+            changed = self.settings_service.apply(values, self.kct)
+            note = "Applied for this session. "
+        text = note + (("Changed: " + ", ".join(f"{k}={v or '(default)'}" for k, v in changed.items()))
+                       if changed else "Nothing changed.")
+        self._show(self.settings_out, show.notice(text, "ok"))
+        self._show_run_info()
+        return changed
+
+    def ping(self):
+        """Apply the settings on the screen, then ask "What is 5+2?" (the AI smoke test)."""
+        self.settings_service.apply({k: wd.value for k, wd in self.setting_widgets.items()}, self.kct)
+        self._show_run_info()
+        icon = self.ping_button.icon
+        self.ping_button.disabled, self.ping_button.icon = True, "spinner spin"
+        try:
+            result = self.kct.ask.ask("What is 5+2?")
+        finally:
+            self.ping_button.disabled, self.ping_button.icon = False, icon
+        self._show(self.settings_out, show.notice(
+            f"AI answered: {result.answer.strip()}  ·  {result.provider} / {result.model} · "
+            f"{result.input_tokens + result.output_tokens} tokens · {result.duration_ms} ms", "ok"))
+        return result
+
+    def find_models(self) -> list:
+        """Ask Vertex AI for the Gemini models of the chosen region."""
+        from services.settings_service import gemini_models
+
+        project = self.setting_widgets["KCT_PROJECT_ID"].value.strip()
+        names, note = gemini_models(project, self.setting_widgets["KCT_LOCATION"].value.strip(), refresh=True)
+        self._set_models(names, note)
+        return names
+
+    def _region_changed(self, region: str) -> None:
+        """Models depend on the region: list them again when a listed region is picked."""
+        widget = self.setting_widgets["KCT_LOCATION"]
+        if self.setting_widgets["KCT_AI_PROVIDER"].value != "gemini" or region not in widget.options:
+            return                                   # still typing, or not Gemini
+        from services.settings_service import gemini_models
+
+        names, note = gemini_models(self.setting_widgets["KCT_PROJECT_ID"].value.strip(), region)
+        self._set_models(names, note)
+
+    def _set_models(self, names: list, note: str, keep: str = "") -> None:
+        """The model list: the provider's default first, then the names; `keep` stays listed
+        (a model set in .env that the list does not have)."""
+        widget = self.setting_widgets["KCT_AI_MODEL"]
+        current = keep or widget.value
+        options = [("the provider's default", "")] + [(n, n) for n in names]
+        if current and current not in names:
+            options.append((f"{current} (set in .env)", current))
+        widget.options = options
+        widget.value = current if any(v == current for _, v in options) else ""
+        self.models_note.value = f"<span style='color:{GREY};font-size:12px'>{escape(note)}</span>"
+
+    def _provider_changed(self, provider: str, keep: bool = False, model: str = "") -> None:
+        gemini = provider == "gemini"
+        self.models_button.layout.display = "" if gemini else "none"
+        if gemini:
+            names, note = self.settings_service.models("gemini")     # cached after the first time
+        else:
+            names, note = [], "Not used by the fake AI."
+        if not keep:
+            self.setting_widgets["KCT_AI_MODEL"].value = ""          # the new provider's default
+        self._set_models(names, note, keep=model)
+
+    def _show_run_info(self) -> None:
+        from services.config import settings
+
+        config = settings()
+        mode = "fake answers, no AI called" if config.ai_provider == "fake" else f"{config.ai_provider} / {config.ai_model}"
+        self.run_info.value = (f"<div style='color:{GREY}'>The run uses: <b>{escape(mode)}</b> · "
+                               f"Word engine {escape(config.docx_engine)} · PDF parts of "
+                               f"{config.pdf_max_pages} pages. Change it in Settings (top).</div>")
 
     def import_json(self, source) -> list:
         """JSON text, bytes or a dict in the seed format: creates or updates cases, never deletes."""

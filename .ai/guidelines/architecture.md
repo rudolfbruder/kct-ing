@@ -46,6 +46,8 @@ Words used everywhere (code, logs, docs): **Case**, **Interpretation**, **Eviden
   `settings.cache_clear()` (see `testing.md`).
 - A new setting goes into `Settings`, `settings()`, `.env.example` and the README table
   "Configuration", in the same commit.
+- Users change settings at run time on the bench app's Settings screen (`SettingsService`);
+  a new setting that is safe to change while running also goes into its `FIELDS`.
 - Optional packages (Gemini, Anthropic, BigQuery, GCS, LibreOffice) are imported only when
   used, so the rest runs without them.
 
