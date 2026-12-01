@@ -87,6 +87,7 @@ class BenchAppTest(FakeAiTest):
         self.assertEqual([c["reference"] for c in json.loads(path.read_text())["cases"]],
                          ["KC-0472-SAMPLE", "KC-0815-SAMPLE", "KC-1", "KC-2"])
         self.assertIn('"KC-2"', app.json_text.value)
+        self.assertIn(f"download='{path.name}'", app.io_out.value)          # a link to download the export
 
     def test_everything_is_shown_once(self) -> None:
         app = self.app()

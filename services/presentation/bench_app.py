@@ -497,7 +497,10 @@ class BenchApp:
         text = json.dumps(data, indent=2, ensure_ascii=False)
         path.write_text(text, encoding="utf-8")
         self.json_text.value = text
-        self._show(self.io_out, show.notice(f"{len(data['cases'])} case(s) written to {path}", "ok"))
+        self._show(self.io_out, _html(
+            f"<div style='{CARD_GAP}border-left:5px solid {GREEN};background:{GREEN_BG}'>"
+            f"{len(data['cases'])} case(s) exported: {_download_link(path.name, text.encode('utf-8'))} "
+            f"<span style='color:{GREY}'>(also saved as {escape(str(path))})</span></div>"))
         return path
 
     # --- internals -----------------------------------------------------------------------
@@ -597,16 +600,22 @@ class BenchApp:
             widget.add_class("kct-btn-primary")
 
 
-def _sample_link() -> str:
-    """A download link to the sample seed file (works wherever the notebook is), and its path."""
+def _download_link(name: str, data: bytes) -> str:
+    """A link that downloads `data` as a file: the bytes are in the link, so it works wherever the
+    notebook runs (JupyterLab, VS Code), without a server or a path to the file."""
     import base64
 
+    encoded = base64.b64encode(data).decode("ascii")
+    return (f"<a download='{escape(name)}' href='data:application/json;base64,{encoded}' "
+            f"style='color:#FF6200;font-weight:600'>⬇ {escape(name)}</a>")
+
+
+def _sample_link() -> str:
+    """A download link to the sample seed file, and where it is in the project."""
     if not SAMPLE.is_file():
         return ""
-    data = base64.b64encode(SAMPLE.read_bytes()).decode("ascii")
     return (f"<div style='font-size:13px'>Format: see the sample "
-            f"<a download='{SAMPLE.name}' href='data:application/json;base64,{data}' "
-            f"style='color:#FF6200;font-weight:600'>{SAMPLE.name}</a> "
+            f"{_download_link(SAMPLE.name, SAMPLE.read_bytes())} "
             f"<span style='color:{GREY}'>(in the project: docs/samples/{SAMPLE.name}; two made-up cases)</span></div>")
 
 
