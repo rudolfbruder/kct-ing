@@ -1,8 +1,13 @@
 # Evidence structure, version 1 (`kct.evidence-structure/1`)
 
-The JSON that `EvidenceStructureService` (`app/Domain/Evidence/Parsers/Pdf/`) writes for one evidence file,
-as `structure.json`. It is made without AI: the same file always gives the same JSON.
-Paths in it (`file`) are relative to the folder of `structure.json`.
+The JSON that `kct.evidence.parse_evidence` writes for one evidence file, as
+`<storage>/structure/<file name>/structure.json` (and `POST /api/v1/evidence/parse` returns).
+It is made without AI: the same file always gives the same JSON. Paths in it (`file`) are
+relative to the folder of `structure.json`.
+
+In code it is `StructuredDocumentData` (`app/Domain/Evidence/Data/structured_document.py`,
+pydantic); its JSON Schema is `evidence_structure.v1.json` next to this file. Numbers in
+`bbox` and `column_edges` are always written as decimals (`56.0`).
 
 Positions (`bbox`, `column_edges`) are in PDF points (1/72 inch), measured from the top-left
 corner of the page: `[x0, top, x1, bottom]`. Pages are numbered from 1.
@@ -55,7 +60,7 @@ same file), `type`, `page` (where it starts) and `bbox`.
 | `paragraph` | `text`: the lines of the file, joined with `\n` |
 | `heading` | `text`, `level`: a heading inside a section (only when sections come from bookmarks and the heading has no bookmark) |
 | `table` | `header` (string[] or null when the first row is not a header), `rows` (string[][]), `columns`, `pages` (all pages the table is on), `detected_by` (`ruled_grid`: drawn borders; `aligned_columns`: columns by spacing only), `column_edges` (x of each column border, on the first page) |
-| `image` | `file` (null when the format cannot be saved), `format` (`png`, `jpg`, `jp2`), `width_px`, `height_px`, `scan` (true for the picture of a scanned page) |
+| `image` | `file` (null when the format cannot be saved), `format` (`png`, `jpg`, `jp2`; null without a file), `width_px`, `height_px` (null without a file), `scan` (true for the picture of a scanned page) |
 
 Table cells hold the exact text of the file; text over several lines in one cell is joined
 with a space. A table that continues on the next page with the same columns is one block;
@@ -73,6 +78,7 @@ the header row repeated on the new page is not in `rows`.
 | `description` | string | |
 | `status` | string | `parsed`, `not_parsed` (only PDF is parsed in this version) or `failed` |
 | `document` | object or null | For a parsed PDF: its own document, same format (pictures under `attachments/1_name.pdf.parts/`) |
+| `note` | string or null | Why it was not parsed |
 
 ## Versioning
 

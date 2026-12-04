@@ -11,7 +11,7 @@ The repository is public. ING evidence is C3 confidential.
 - Notebook outputs (they can hold real data): clear all outputs before committing.
 - The ING logo (`branding/logo.png`; trademark).
 
-`.gitignore` keeps most of it out (brand files included); `tests/test_repository_hygiene.py`
+`.gitignore` keeps most of it out (brand files included); `tests/Feature/test_repository_hygiene.py`
 fails when secrets, databases, logs, documents or notebook outputs are committed anyway. Do not
 weaken either.
 

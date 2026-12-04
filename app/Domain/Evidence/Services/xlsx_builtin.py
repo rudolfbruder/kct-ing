@@ -15,7 +15,7 @@ import re
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
-from typing import Dict, List, Optional
+from typing import Dict, List
 from xml.etree import ElementTree
 
 from app.Domain.Evidence.Services.docx_builtin import Para, Run, TableBlock, render

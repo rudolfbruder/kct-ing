@@ -21,7 +21,7 @@ shown twice; only the progress bar of a run uses an Output.
 
 Every button calls a plain method (open_case, save_case, upload_evidence, run, show_run,
 import_json, export_json), so the same work can be done from code and is tested without a
-screen. The work is done by kct.bench_cases and kct.bench_runs, as everywhere else.
+screen. The work is done by the bench actions and queries (kct.bench.*), as everywhere else.
 """
 from __future__ import annotations
 
@@ -219,7 +219,7 @@ class BenchApp:
     # --- cases ---------------------------------------------------------------------------
 
     def refresh_cases(self, select: Optional[str] = None) -> List[str]:
-        cases = self.kct.bench_cases.list()
+        cases = self.kct.bench.cases.list()
         options = [(f"{c.reference}  {c.title}", c.reference) for c in cases]
         self._listing = True
         try:
@@ -250,11 +250,11 @@ class BenchApp:
         self._safe(self.result_out, self.list_runs)
 
     def show_case(self) -> None:
-        case = self.kct.bench_cases.find(self._need_case())
-        last = next(iter(self.kct.bench_runs.list(case.reference)), None)
+        case = self.kct.bench.cases.find(self._need_case())
+        last = next(iter(self.kct.bench.runs.list(case.reference)), None)
         last_steps = {}
         if last and last.status == "completed":
-            result = self.kct.bench_runs.result(last.run_id)
+            result = self.kct.bench.runs.result(last.run_id)
             last_steps = {s.ref: s.result for s in result.steps} if result else {}
         rows = []
         for s in case.steps:
@@ -283,7 +283,7 @@ class BenchApp:
         self._open_editor(None)
 
     def edit_case(self) -> None:
-        self._open_editor(self.kct.bench_cases.find(self._need_case()))
+        self._open_editor(self.kct.bench.cases.find(self._need_case()))
 
     def add_step(self, step: Optional[dict] = None) -> None:
         w = self.w
@@ -332,9 +332,9 @@ class BenchApp:
     def save_case(self):
         data = self.editor_data()
         if self.editing == NEW_CASE:
-            case = self.kct.bench_cases.create(data)
+            case = self.kct.bench.create_case.execute(data)
         else:
-            case = self.kct.bench_cases.update(self.editing, data)
+            case = self.kct.bench.update_case.execute(self.editing, data)
         self.refresh_cases(select=case.reference)
         self.open_case(case.reference)
         return case
@@ -355,13 +355,13 @@ class BenchApp:
 
         if not files:
             raise ValueError("Choose files first (Add files).")
-        stored = self.kct.bench_cases.upload_evidence(self._need_case(),
+        stored = self.kct.bench.upload_case_evidence.execute(self._need_case(),
                                                       [UploadedFile(name=n, data=d) for n, d in files])
         self.show_evidence(f"{len(stored)} file(s) uploaded.")
         return stored
 
     def show_evidence(self, note: str = "") -> None:
-        files = self.kct.bench_cases.evidence_files(self._need_case())
+        files = self.kct.bench.cases.evidence_files(self._need_case())
         rows = [[escape(f.file), f"{f.size:,} bytes", f"<code>{f.sha256[:16]}…</code>"] for f in files]
         body = _table(["File", "Size", "SHA-256"], rows) if rows else \
             f"<div style='color:{GREY}'>No evidence yet: Add files, then Upload.</div>"
@@ -378,7 +378,7 @@ class BenchApp:
             with self.run_out:
                 self.run_out.clear_output()
                 progress = show.Progress(f"Run of {reference}")
-                run = self.kct.bench_runs.launch(reference, label=label.strip(), progress=progress)
+                run = self.kct.bench.launch_run.execute(reference, label=label.strip(), progress=progress)
         finally:
             self.run_button.disabled, self.run_button.icon = False, icon
         self.list_runs(select=run.metadata.run_id)
@@ -387,7 +387,7 @@ class BenchApp:
         return run
 
     def list_runs(self, select: Optional[str] = None) -> list:
-        runs = self.kct.bench_runs.list(self._need_case())
+        runs = self.kct.bench.runs.list(self._need_case())
         options = [(self._run_name(r), r.run_id) for r in runs]
         self._listing = True
         try:
@@ -405,7 +405,7 @@ class BenchApp:
             return show.notice("No run yet: start one in tab 4 New run.", "info")
         rows = []
         for r in runs:
-            result = self.kct.bench_runs.result(r.run_id) if r.status == "completed" else None
+            result = self.kct.bench.runs.result(r.run_id) if r.status == "completed" else None
             quotes = (f"{result.checks.verified} ✅ · {result.checks.wrong_page} ↪ · {result.checks.not_found} ❌ · "
                       f"{result.checks.unverifiable} 👁") if result else ""
             rows.append([
@@ -422,7 +422,7 @@ class BenchApp:
             + f"<div style='color:{GREY};margin-top:8px'>Pick a run below to see it step by step.</div></div>")
 
     def show_run(self, run_id: str) -> None:
-        runs = self.kct.bench_runs
+        runs = self.kct.bench.runs
         run = runs.find(run_id)
         meta = run.metadata
         if run.result is None:
@@ -605,7 +605,7 @@ class BenchApp:
         icon = self.ping_button.icon
         self.ping_button.disabled, self.ping_button.icon = True, "spinner spin"
         try:
-            result = self.kct.ask.ask("What is 5+2?")
+            result = self.kct.ai.ask.execute("What is 5+2?")
         finally:
             self.ping_button.disabled, self.ping_button.icon = False, icon
         self._show(self.settings_out, show.notice(
@@ -672,7 +672,7 @@ class BenchApp:
             if not source.strip():
                 raise ValueError("Nothing to import: paste JSON or choose a file.")
             source = json.loads(source)
-        outcomes = self.kct.bench_cases.import_json(source)
+        outcomes = self.kct.bench.import_cases.execute(source)
         lines = ", ".join(f"{o.reference} {o.action}" for o in outcomes)
         self._show(self.io_out, show.notice(f"Imported: {lines}", "ok"))
         self.refresh_cases(select=outcomes[0].reference if outcomes else None)
@@ -689,7 +689,7 @@ class BenchApp:
         """All cases to storage/bench/exports/cases-<time>.json."""
         from app.Support.config import settings
 
-        data = self.kct.bench_cases.export_json()
+        data = self.kct.bench.export_cases.execute()
         folder = settings().storage_root / "bench" / "exports"
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"cases-{datetime.now():%Y%m%d-%H%M%S}.json"

@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt jupyterlab==4.4.10 pandas==2.3.3 nbclient ipykernel
+RUN pip install --no-cache-dir -r requirements.txt jupyterlab==4.4.10 nbclient ipykernel
 
 COPY . .
 

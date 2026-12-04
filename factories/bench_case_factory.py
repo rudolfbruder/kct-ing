@@ -80,6 +80,6 @@ class BenchCaseFactory:
         """Import the case into the app (create or update) and upload its evidence. Returns the reference."""
         from app.Domain.Evidence.Data.uploaded_file import UploadedFile
 
-        kct.bench_cases.import_json(self.data())
-        kct.bench_cases.upload_evidence(REFERENCE, [UploadedFile(name=n, data=d) for n, d in self.evidence()])
+        kct.bench.import_cases.execute(self.data())
+        kct.bench.upload_case_evidence.execute(REFERENCE, [UploadedFile(name=n, data=d) for n, d in self.evidence()])
         return REFERENCE

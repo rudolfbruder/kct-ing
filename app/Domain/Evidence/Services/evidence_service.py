@@ -1,27 +1,22 @@
-"""EvidenceService: the evidence files the assessment will judge test steps against.
+"""EvidenceService: the evidence files of the bench cases, converted and split for the AI.
 
-Evidence belongs to a case: <KCT_EVIDENCES_ROOT>/<case>/... (any subfolders).
+Evidence belongs to a case: <KCT_BENCH_EVIDENCES_ROOT>/<reference>/... (any subfolders).
+boot() builds one for the bench: kct.bench.cases.evidences.
 
-    case = kct.evidences.case("case-002")      the evidence of one case
-    case.store([UploadedFile(...)])            save uploads (API: POST /cases/{case}/evidences)
+    case = kct.bench.cases.evidence("KC-0472")   the evidence of one case (the same service, in its folder)
+    case.store([UploadedFile(...)])            save uploads (kct.bench.upload_case_evidence does this)
     case.units()                               one unit per uploaded file, converted for the AI
     case.parts()                               units split into parts that fit the model
 
-Finds the files and decides which converter handles which file; the
-conversion itself is in DocxConverter (Word to PDF), ExcelConverter (Excel to
-text + pictures) and MsgConverter (Outlook email to text, attachments
-converted with the other two). Files live under KCT_EVIDENCES_ROOT (default
-storage/evidences). The production folder layout is not known yet, so nothing
-here assumes one: files are found recursively and paths are relative to the root.
+Finds the files and decides which converter handles which file; the conversion itself is in
+DocxConverter (Word to PDF), ExcelConverter (Excel to text + pictures) and MsgConverter
+(Outlook email to text, attachments converted with the other two). Files are found
+recursively and paths are relative to the root.
 
-    kct.evidences.files()                      every evidence file
-    kct.evidences.convert("x.docx")            Word or Excel, picks the converter by extension
-    kct.evidences.convert_all()                every file whose output is missing or outdated
-    kct.evidences.attachments()                everything the AI can read, as Documents
-
-    kct.evidences.convert_to_pdf("x.docx")     only Word: x.pdf next to it
-    kct.evidences.convert_excel("y.xlsx")      only Excel: y.xlsx.md (+ pictures, + PDF with LibreOffice)
-    kct.evidences.convert_email("z.msg")       only email: z.msg.md + z.msg_attachments/ (converted)
+    service.files()                            every evidence file
+    service.convert("x.docx")                  Word or Excel, picks the converter by extension
+    service.convert_all()                      every file whose output is missing or outdated
+    service.attachments()                      everything the AI can read, as Documents
 """
 from __future__ import annotations
 

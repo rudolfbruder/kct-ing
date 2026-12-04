@@ -7,7 +7,7 @@
     ExcelFactory(rows=100).create(folder)  ING-style workbook: 4 sheets, colors, comments, hidden parts
     MsgFactory().create(folder)         Outlook email thread with Word, Excel, images and a forwarded email attached
     PdfFactory(pages=120).create(folder)  long PDF, for trying out splitting
-    ControlFolderFactory().create(root)   a whole control folder in the SharePoint structure
+    StructuredPdfFactory().create(folder)  PDF with bookmarks, tables of every shape, pictures, a scan, attachments
     BenchCaseFactory().seed(kct)        a bench case with desired results, and its evidence
 
 make() returns the file as bytes instead of writing it.

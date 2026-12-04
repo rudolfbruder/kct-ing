@@ -1,21 +1,13 @@
-# Demo
+# Recordings for replay
 
-`DEMO.ipynb` (in the project root) tells the whole story in 10 steps, with
-presenter notes. It runs in one of three modes, set in its first cell:
+Real AI answers can be recorded once and replayed later, for demos without the cloud and
+without cost. Recordings are kept in `demo/recordings/<name>/<agent>/*.json` (folder:
+`KCT_RECORDINGS_ROOT`). They hold only the AI's answers about fake sample data, never documents.
 
-| Mode | Answers from |
-|---|---|
-| `replay` | `demo/recordings/demo/`: real Gemini answers recorded once (default when present) |
-| `live` | Gemini now (needs the Google project in `.env`) |
-| `fake` | Fixed sample answers (`tests/fixtures/fake_ai/`) |
+1. Set up a real provider in `.env` (for example `KCT_AI_PROVIDER=gemini`, `KCT_PROJECT_ID`,
+   `KCT_LOCATION`).
+2. Record: set `KCT_AI_RECORD=<name>`, then run, for example, a bench run in
+   `notebooks/03_bench.ipynb` on the fake case.
+3. Replay: `KCT_AI_PROVIDER=replay KCT_AI_REPLAY=<name>`. The same prompts get the recorded answers.
 
-## Recording the replay
-
-1. Set up Gemini in `.env` (`KCT_AI_PROVIDER=gemini`, `KCT_PROJECT_ID`, `KCT_LOCATION`).
-2. In the first cell of `DEMO.ipynb`: `MODE = "live"`, `RECORD = True`; restart the kernel; Run All.
-3. The answers are saved to `demo/recordings/demo/<agent>/*.json`. Commit them:
-   they hold only the AI's answers about the made-up sample control, no documents.
-4. Set `MODE = "auto"` again: the demo now replays them.
-
-From the terminal, any run can be recorded with `KCT_AI_RECORD=<name>` and
-replayed with `KCT_AI_PROVIDER=replay KCT_AI_REPLAY=<name>`.
+Never record on real ING evidence: recordings are committed and the repository is public.

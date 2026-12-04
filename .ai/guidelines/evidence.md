@@ -1,15 +1,17 @@
 # Evidence: upload, conversion, splitting
 
-Code: `app/Domain/Evidence/`. Service: `kct.evidences` (assessment) and the bench's own
-`EvidenceService` on `KCT_BENCH_EVIDENCES_ROOT`.
+Code: `app/Domain/Evidence/`. The converters are on `kct.evidence` (`docx_converter`,
+`excel_converter`, `msg_converter`); the bench's `EvidenceService` on
+`KCT_BENCH_EVIDENCES_ROOT` is `kct.bench.cases.evidences`. Parsing evidence into structured
+JSON is in `evidence-structure.md`.
 
-## EvidenceService
+## EvidenceService (`Services/evidence_service.py`)
 
 ```python
-case = kct.evidences.case("case-002")   # the same service, in one case's folder
-case.store([UploadedFile(...)])         # same name replaces the file
-case.units()                            # one EvidenceUnit per uploaded file, converted
-case.parts()                            # units split into parts that fit the model
+case = kct.bench.cases.evidence("KC-0472")   # the service, in one case's folder
+case.store([UploadedFile(...)])              # same name replaces the file (UploadCaseEvidence does this)
+case.units()                                 # one EvidenceUnit per uploaded file, converted
+case.parts()                                 # units split into parts that fit the model
 ```
 
 - Allowed uploads: `EVIDENCE_SUFFIXES` in `units.py` (`.docx .xlsx .xlsm .msg .pdf` images
@@ -39,13 +41,13 @@ Excel: leave the conversion as it is unless asked.
 - Email: the email text goes with every part.
 - A part is also cut at `KCT_EVIDENCE_MAX_TOKENS` (300,000, estimated).
 
-## Converter app and bucket (work in progress)
+## Bucket (work in progress)
 
-`KCT_Converter.ipynb`, `app/Domain/Evidence/Services/bucket.py`: one folder per document with the
-document as PDF and everything inside it (embedded files, attachments) as PDF or picture,
+`app/Domain/Evidence/Services/bucket.py` (`BucketConverter`): one folder per document with
+the document as PDF and everything inside it (embedded files, attachments) as PDF or picture,
 numbered (`03.01_...`), with `manifest.json`. Builtin engines without packages:
-`docx_builtin.py`, `msg_builtin.py`, `xlsx_builtin.py`, `simple_pdf.py`, `ole.py`. Not yet
-used by the assessment or the bench.
+`docx_builtin.py`, `msg_builtin.py`, `xlsx_builtin.py`, `app/Support/Pdf/simple_pdf.py`,
+`ole.py`. Not yet used by the bench; its app was removed, the code and its tests stay.
 
 ## Without packages (the ING machine)
 
@@ -59,8 +61,7 @@ that runs there must work without them:
 - Fake Word evidence: `factories/docx_lite.py` (`docx_document()`, `docx_cm()`); pictures from
   `factories/images.py` fall back to `plain_png()` without Pillow; fake PDFs (`PdfFactory`, the
   test plan) fall back to `simple_pdf.py` without reportlab.
-- Still needs reportlab: the assessment's PDF report (`services/assessment/report.py`).
-- `tests/test_without_packages.py` hides the packages and runs the work, a whole bench run
+- `tests/Feature/test_without_packages.py` hides the packages and runs the work, a whole bench run
   included. Add to it when a new path reads PDFs or writes Word files.
 
 ## Rules

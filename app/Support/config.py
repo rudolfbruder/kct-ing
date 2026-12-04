@@ -24,14 +24,11 @@ class Settings:
     ai_model: str
     temperature: float
     # Output token limits per agent. On Gemini 2.5 and Claude, thinking counts against them.
-    summary_max_tokens: int
-    steps_max_tokens: int
-    assessment_max_tokens: int   # per evidence part
-    verdict_max_tokens: int      # the final verdict call
-    # Prices per million tokens, for the cost shown per assessment (0 = no cost shown).
+    assessment_max_tokens: int   # bench: per evidence part (bench_findings)
+    verdict_max_tokens: int      # bench: the verdict call (bench_verdict)
+    # Prices per million tokens, for the cost shown per run (0 = no cost shown).
     price_input_per_mtok: float
     price_output_per_mtok: float
-    price_currency: str
 
     # Google Cloud (Gemini, and Claude when anthropic_platform is "vertex")
     gcp_project: str
@@ -39,28 +36,16 @@ class Settings:
     anthropic_platform: str  # "vertex" (Claude on Vertex AI) or "api" (Anthropic API key)
     anthropic_region: str
 
-    # Where uploads and outputs go: "local" (under storage_root) or "gcs".
-    files_driver: str
-    gcs_bucket: str
-    gcs_prefix: str  # optional folder inside the bucket
-
     # Database: "memory" (default, nothing stored), "sqlite" (local file) or "bigquery".
     db_driver: str
     db_path: Path  # SQLite file
     bq_dataset: str  # "dataset" in gcp_project, or "project.dataset"
-    bq_location: str  # dataset location, e.g. EU or europe-west4; empty = BigQuery decides
 
     storage_root: Path
-    # Evidence documents (assessment). Production layout unknown yet; default storage/evidences.
-    evidences_root: Path
     # Word to PDF engine: auto | libreoffice | python | builtin (app/Domain/Evidence/Services/docx_converter.py).
     docx_engine: str
     # Evidence of the bench cases (app/Domain/Bench/), one folder per case reference.
     bench_evidences_root: Path
-    # Folders the API may import from (POST /cases/import). Empty: the API cannot import.
-    import_root: str
-    zip_max_mb: int          # uncompressed size of an uploaded ZIP
-    zip_max_files: int
     # Splitting evidence into parts the model reads well (see app/Domain/Evidence/Services/evidence_splitter.py).
     pdf_max_pages: int
     pdf_max_mb: float
@@ -135,31 +120,20 @@ def settings() -> Settings:
         ai_provider=provider,
         ai_model=os.environ.get("KCT_AI_MODEL") or DEFAULT_MODELS[provider],
         temperature=float(os.environ.get("KCT_TEMPERATURE", "0")),
-        summary_max_tokens=int(os.environ.get("KCT_SUMMARY_MAX_TOKENS", "16384")),
-        steps_max_tokens=int(os.environ.get("KCT_STEPS_MAX_TOKENS", "32768")),
         assessment_max_tokens=int(os.environ.get("KCT_ASSESSMENT_MAX_TOKENS", "32768")),
         verdict_max_tokens=int(os.environ.get("KCT_VERDICT_MAX_TOKENS", "32768")),
         price_input_per_mtok=float(os.environ.get("KCT_PRICE_INPUT_PER_MTOK", "0")),
         price_output_per_mtok=float(os.environ.get("KCT_PRICE_OUTPUT_PER_MTOK", "0")),
-        price_currency=os.environ.get("KCT_PRICE_CURRENCY", "USD"),
         gcp_project=os.environ.get("KCT_PROJECT_ID", ""),
         gemini_location=os.environ.get("KCT_LOCATION", "europe-west4"),
         anthropic_platform=os.environ.get("KCT_ANTHROPIC_PLATFORM", "vertex").lower(),
         anthropic_region=os.environ.get("KCT_ANTHROPIC_REGION", "europe-west1"),
-        files_driver=os.environ.get("KCT_FILES_DRIVER", "local").lower(),
-        gcs_bucket=os.environ.get("KCT_GCS_BUCKET", ""),
-        gcs_prefix=os.environ.get("KCT_GCS_PREFIX", ""),
         db_driver=os.environ.get("KCT_DB_DRIVER", "memory").lower(),
         db_path=Path(os.environ.get("KCT_DB_PATH", storage_root / "database.sqlite")),
         bq_dataset=os.environ.get("KCT_BQ_DATASET", ""),
-        bq_location=os.environ.get("KCT_BQ_LOCATION", ""),
         storage_root=storage_root,
-        evidences_root=Path(os.environ.get("KCT_EVIDENCES_ROOT", storage_root / "evidences")),
         docx_engine=os.environ.get("KCT_DOCX_ENGINE", "auto").lower(),
         bench_evidences_root=Path(os.environ.get("KCT_BENCH_EVIDENCES_ROOT", storage_root / "bench" / "evidences")),
-        import_root=os.environ.get("KCT_IMPORT_ROOT", ""),
-        zip_max_mb=int(os.environ.get("KCT_ZIP_MAX_MB", "2048")),
-        zip_max_files=int(os.environ.get("KCT_ZIP_MAX_FILES", "5000")),
         pdf_max_pages=int(os.environ.get("KCT_PDF_MAX_PAGES", "50")),
         pdf_max_mb=float(os.environ.get("KCT_PDF_MAX_MB", "20")),
         pdf_overlap_pages=int(os.environ.get("KCT_PDF_OVERLAP_PAGES", "2")),

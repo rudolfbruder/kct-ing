@@ -16,7 +16,7 @@ machine):
 With bookmarks=True (default) the PDF has a bookmark per heading; without, the parser must
 find the headings by their size and boldness.
 
-The values below are used by tests (tests/test_structure.py): change both together.
+The values below are used by tests (tests/Unit/Domain/Evidence/Parsers/Pdf/): change both together.
 """
 from __future__ import annotations
 

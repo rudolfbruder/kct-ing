@@ -540,7 +540,6 @@ def read_layout(source) -> DocumentLayout:
         layout.images = [ImageUse(i.ref, r1(i.x0), r1(i.top), r1(i.x1), r1(i.bottom)) for i in player.images]
         pages.append(layout)
     page_index = {p.number: i + 1 for i, p in enumerate(reader.pages) if p.number is not None}
-    heights = {i + 1: p.height for i, p in enumerate(pages)}
     tops = {i + 1: _box(p.dict, reader)[3] for i, p in enumerate(reader.pages)}
     return DocumentLayout(pages=pages,
                           outline=_outline(reader, page_index, tops),

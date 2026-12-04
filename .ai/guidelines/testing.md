@@ -13,19 +13,45 @@ Use the project's `.venv` (`.venv/bin/python`). `run_notebooks.py NN` runs only 
 starting with `NN`. A change is not done while either fails; report failures with their
 output, never hide them.
 
+## Where tests go
+
+Tests mirror `app/`, Laravel style:
+
+```
+tests/
+  support.py                     shared helpers: FakeAiTest, case_data, pdf, hidden, ROOT
+  Unit/                          one class or module, no boot(), no files beyond a temp folder
+    Domain/Bench/                test_case_input.py, test_quote_checker.py, test_scoring.py, ...
+    Domain/Evidence/             test_bucket.py, test_evidence_splitter.py, ...
+    Domain/Evidence/Parsers/Pdf/ test_pdf_layout.py, test_pdf_evidence_input_parser.py
+    Domain/Ai/                   test_providers.py
+    Support/                     test_branding.py, test_settings_service.py
+  Feature/                       a whole action or flow, through the domain or the API
+    Bench/                       test_case_actions.py, test_run_actions.py
+    Evidence/                    test_parse_evidence.py
+    Http/                        test_api.py (FastAPI TestClient)
+    Presentation/                test_bench_app.py, test_structure_viewer.py
+    test_boot.py, test_without_packages.py, test_repository_hygiene.py
+  fixtures/fake_ai/              answers of the fake AI, one file per agent
+```
+
+A new module in `app/Domain/X/Y/z.py` gets `tests/Unit/Domain/X/Y/test_z.py`; a new action
+also gets a Feature test. Every test folder has an `__init__.py` (unittest discovery needs it).
+Shared helpers go into `tests/support.py`, never imported from another test module.
+
 ## Tools and style
 
-- `unittest` only (no pytest). One file per area: `tests/test_<area>.py`.
+- `unittest` only (no pytest).
 - Tests never call a real AI and never need the cloud. They pass with no `.env` and with any
   `KCT_*` settings of the person running them.
 - A test that needs an optional package skips the whole module when it is missing
-  (`raise unittest.SkipTest(...)` after `importlib.util.find_spec`), as `test_bench.py` and
+  (`raise unittest.SkipTest(...)` after `importlib.util.find_spec`), as the bench tests and
   `test_bench_app.py` do.
 
 ## Settings isolation
 
 `app.Support.config.settings()` is cached (`lru_cache`). A test that changes `KCT_*` variables
-must clear the cache, or it reads another test's settings (this broke a bench test once):
+must clear the cache, or it reads another test's settings:
 
 ```python
 patcher = mock.patch.dict(os.environ, env, clear=True)
@@ -35,8 +61,10 @@ settings.cache_clear()
 self.addCleanup(settings.cache_clear)
 ```
 
-`FakeAiTest` in `tests/test_bench.py` does this with the fake AI, a temporary
-`KCT_STORAGE_ROOT` and `KCT_ENV_FILE=""`. Reuse it for bench tests. `tests/__init__.py` makes
+`FakeAiTest` in `tests/support.py` does this with the fake AI, a temporary
+`KCT_STORAGE_ROOT` and `KCT_ENV_FILE=""`. `self.services(driver)` gives the bench domain
+(`kct.bench`) on a temporary SQLite or memory database. A test that uses `boot()` (the API
+tests) also calls `boot.cache_clear()` in `setUp` and as cleanup. `tests/__init__.py` makes
 sure no test reads the developer's `.env`.
 
 ## The fake AI
@@ -54,35 +82,38 @@ sure no test reads the developer's `.env`.
   covered. Change factory and fixtures together.
 - Citation IDs in `bench_verdict.json` (`p1.c1`, ...) depend on the order of the evidence
   parts (files sorted by name, PDFs split at 50 pages).
+- To patch an agent inside an action, patch where the action imports it, for example
+  `mock.patch("app.Domain.Bench.Actions.execute_run.BenchVerdictAgent.prompt", ...)`.
 
 ## Fake data
 
 - Only fake data, made by `factories/` (`DocxFactory`, `PdfFactory`, `ExcelFactory`,
-  `MsgFactory`, `BenchCaseFactory`, ...). File names end in `_SAMPLE`.
+  `MsgFactory`, `BenchCaseFactory`, `StructuredPdfFactory`, ...). File names end in `_SAMPLE`.
 - `make()` gives bytes, `create(folder)` writes files, `BenchCaseFactory().seed(kct)` imports
-  the case and uploads its evidence.
+  the case and uploads its evidence (it needs only `kct.bench`).
 - Never commit real evidence, databases, logs, documents or ZIPs:
-  `tests/test_repository_hygiene.py` fails. Notebooks are committed without outputs.
+  `tests/Feature/test_repository_hygiene.py` fails. Notebooks are committed without outputs.
 
 ## Without packages
 
-`tests/test_without_packages.py` hides python-docx, pypdf, Pillow and reportlab, as on the ING
-machine: `mock.patch.dict(sys.modules, hidden())`, which also hides submodules already loaded
-(hiding only the top name is not enough).
+`tests/Feature/test_without_packages.py` hides python-docx, pypdf, Pillow and reportlab, as on
+the ING machine: `mock.patch.dict(sys.modules, hidden())` (from `tests/support.py`), which also
+hides submodules already loaded (hiding only the top name is not enough).
 
-## What to test for the bench
+## What to test
 
-- Every rule of the case model (`CaseInputTest`) and of import (`created` / `unchanged` /
-  `updated`, a bad file changes nothing).
-- Every driver the same way (`subTest(driver=...)` over memory and SQLite).
-- Quote checks with small PDFs made by reportlab (the `pdf()` helper), text and image
-  documents.
-- A whole run with the fake AI: results, checks, score, the flat SQL tables.
-- That no desired result is in any prompt (spy on `Agent.prompt`).
-- `docs/contracts/run_result.v1.json` matches `RunResult` (`ContractTest`).
-- The app from code (`tests/test_bench_app.py`): call the button methods, then check widget
-  values (for example that content appears once). Expected errors are wrapped in
-  `assertLogs("kct", "ERROR")` so the test output stays clean.
+- Bench: every rule of the case model (`CaseInputTest`) and of import (`created` /
+  `unchanged` / `updated`, a bad file changes nothing); every driver the same way
+  (`subTest(driver=...)` over memory and SQLite); a whole run with the fake AI; that no
+  desired result is in any prompt (spy on `Agent.prompt`).
+- Evidence parser: every structure of `StructuredPdfFactory` (tables A-D, bookmarks and
+  headings, repeated lines, pictures, the scan, attachments); the same file gives the same
+  JSON; it works without any package.
+- Contracts: `docs/contracts/run_result.v1.json` matches `RunResult`;
+  `docs/contracts/evidence_structure.v1.json` matches `StructuredDocumentData`.
+- The API end to end (`tests/Feature/Http/test_api.py`), with status codes for errors.
+- The apps from code: call the button methods, then check widget values. Expected errors are
+  wrapped in `assertLogs("kct", "ERROR")` so the test output stays clean.
 
 ## Notebooks
 

@@ -11,8 +11,7 @@ from __future__ import annotations
 
 import re
 from html import escape
-from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import List
 
 GREEN, GREEN_BG = "#166534", "#DCFCE7"
 RED, RED_BG = "#991B1B", "#FEE2E2"

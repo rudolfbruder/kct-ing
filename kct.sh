@@ -6,10 +6,9 @@
 #   ./kct.sh install --api      also the API packages (fastapi, uvicorn, python-multipart)
 #   ./kct.sh install --claude   also Claude (anthropic[vertex])
 #   ./kct.sh check              what is installed and which settings are active
-#   ./kct.sh ask ["question"]   smoke test: ask the AI "What is 5+2?" through AskService
+#   ./kct.sh ask ["question"]   smoke test: ask the AI "What is 5+2?" (kct.ai.ask)
 #   ./kct.sh api [port]         start the API (default port 8000)
-#   ./kct.sh curl [port]        call /health and /ask on a running API
-#   ./kct.sh steps [id]         list case interpretations, or print one
+#   ./kct.sh curl [port]        call /health and list the bench cases on a running API
 #   ./kct.sh sqlite             check SQLite works: write and read records in a test file
 #   ./kct.sh test               run the test suite (fake AI, temporary storage)
 #
@@ -27,7 +26,7 @@ fi
 export KCT_AI_PROVIDER="${KCT_AI_PROVIDER:-fake}"
 
 # Python import name, pip requirement
-NOTEBOOK_PACKAGES=("pydantic:pydantic>=2" "google.genai:google-genai" "pandas:pandas" "docx:python-docx" "reportlab:reportlab" "openpyxl:openpyxl" "extract_msg:extract-msg" "pypdf:pypdf" "ipywidgets:ipywidgets")
+NOTEBOOK_PACKAGES=("pydantic:pydantic>=2" "google.genai:google-genai" "docx:python-docx" "reportlab:reportlab" "openpyxl:openpyxl" "extract_msg:extract-msg" "pypdf:pypdf" "ipywidgets:ipywidgets")
 API_PACKAGES=("fastapi:fastapi" "uvicorn:uvicorn" "multipart:python-multipart" "httpx:httpx")
 CLAUDE_PACKAGES=("anthropic:anthropic[vertex]")
 
@@ -106,7 +105,6 @@ cmd_check() {
   echo "KCT_AI_PROVIDER=${KCT_AI_PROVIDER}"
   echo "KCT_AI_MODEL=${KCT_AI_MODEL:-<default>}"
   echo "KCT_PROJECT_ID=${KCT_PROJECT_ID:-<not set>}"
-  echo "KCT_FILES_DRIVER=${KCT_FILES_DRIVER:-local}"
   echo "KCT_DB_DRIVER=${KCT_DB_DRIVER:-memory}"
   [[ -f .env ]] && echo "(.env loaded)" || echo "(no .env; copy .env.example to .env to configure)"
 }
@@ -117,7 +115,7 @@ cmd_ask() {
   KCT_QUESTION="$question" "$PYTHON" -c '
 import os
 from bootstrap.app import boot
-result = boot().ask.ask(os.environ["KCT_QUESTION"])
+result = boot().ai.ask.execute(os.environ["KCT_QUESTION"])
 print(result.answer)
 print(f"({result.provider}/{result.model}, {result.input_tokens} in / {result.output_tokens} out tokens, {result.duration_ms} ms)")
 '
@@ -138,22 +136,13 @@ cmd_curl() {
 import json, os, urllib.request
 base = os.environ["KCT_URL"]
 print(urllib.request.urlopen(base + "/health", timeout=10).read().decode())
-request = urllib.request.Request(
-    base + "/ask",
-    data=json.dumps({"question": "What is 5+2?"}).encode(),
-    headers={"Content-Type": "application/json"},
-)
-print(urllib.request.urlopen(request, timeout=300).read().decode())
+cases = json.loads(urllib.request.urlopen(base + "/cases", timeout=30).read().decode())
+print(len(cases), "bench cases:", ", ".join(c["reference"] for c in cases) or "none")
 '
 }
 
-cmd_steps() {
-  check_python
-  "$PYTHON" scripts/test_steps.py "$@"
-}
-
 cmd_sqlite() {
-  # Same check as notebooks/03_sqlite_test.ipynb, from the terminal.
+  # SQLite is built into Python; this writes and reads a few rows in a test file.
   check_python
   "$PYTHON" -c '
 import sqlite3
@@ -187,7 +176,6 @@ case "$command" in
   ask) cmd_ask "$@" ;;
   api) cmd_api "$@" ;;
   curl) cmd_curl "$@" ;;
-  steps) cmd_steps "$@" ;;
   sqlite) cmd_sqlite ;;
   test) cmd_test ;;
   help|-h|--help) usage ;;

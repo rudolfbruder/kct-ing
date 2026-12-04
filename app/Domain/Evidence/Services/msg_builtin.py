@@ -16,7 +16,7 @@ import struct
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 from app.Domain.Evidence.Services.docx_builtin import Para, Run, render
 from app.Domain.Evidence.Exceptions import ConversionError

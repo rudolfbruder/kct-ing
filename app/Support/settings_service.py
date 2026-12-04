@@ -249,17 +249,16 @@ def self_env_file() -> Optional[Path]:
 
 
 def refresh(kct) -> None:
-    """Give the objects boot() built once the new settings: Word engine, evidence splitters."""
+    """Give the objects boot() built once the new settings: Word engine, evidence splitter."""
     from app.Domain.Evidence.Services.evidence_splitter import EvidenceSplitter
 
     config = settings()
-    docx = getattr(kct, "docx_converter", None)
-    if docx is not None:
-        docx.engine = config.docx_engine
-    splitter = EvidenceSplitter.from_settings(config)
-    for service in (getattr(kct, "evidences", None), getattr(getattr(kct, "bench_cases", None), "evidences", None)):
-        if service is not None:
-            service.splitter = splitter
+    evidence = getattr(kct, "evidence", None)
+    if evidence is not None:
+        evidence.docx_converter.engine = config.docx_engine
+    bench = getattr(kct, "bench", None)
+    if bench is not None:
+        bench.cases.evidences.splitter = EvidenceSplitter.from_settings(config)
 
 
 def _reset_providers() -> None:

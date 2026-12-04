@@ -1,7 +1,7 @@
 """See the structured JSON of an evidence file in Jupyter: a JSON tree you can open and close.
 
     from app.Presentation.structure_viewer import StructureApp, show_structure
-    StructureApp(kct.structures, folder)       pick a PDF (or upload one), Parse, see the JSON
+    StructureApp(kct.evidence, folder)         pick a PDF (or upload one), Parse, see the JSON
     show_structure(json_path)                  the tree of one structure.json, without the app
 
 The tree is the JSON itself (keys and values exactly as in the file), with three helps:
@@ -18,7 +18,8 @@ from html import escape
 from pathlib import Path
 from typing import List, Optional
 
-from app.Domain.Evidence.Services.evidence_structure_service import EvidenceStructureService
+from app.Domain.Evidence.Data.uploaded_file import UploadedFile
+from app.Providers.evidence_service_provider import EvidenceDomain
 
 ORANGE, NAVY = "#FF6200", "#000066"
 MIME = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
@@ -185,8 +186,8 @@ def _uploads(value) -> List[tuple]:
 class StructureApp:
     """Pick a PDF from a folder or upload one, click Parse, see the JSON. Needs ipywidgets."""
 
-    def __init__(self, service: EvidenceStructureService, folder: Optional[Path] = None, show: bool = True) -> None:
-        self.service = service
+    def __init__(self, evidence: EvidenceDomain, folder: Optional[Path] = None, show: bool = True) -> None:
+        self.evidence = evidence
         self.folder = Path(folder) if folder else None
         self.json_path: Optional[Path] = None
         self._build()
@@ -198,7 +199,7 @@ class StructureApp:
     def files(self) -> List[Path]:
         if not self.folder or not self.folder.exists():
             return []
-        return sorted(p for p in self.folder.rglob("*") if p.is_file() and self.service.supported(p.name))
+        return sorted(p for p in self.folder.rglob("*") if p.is_file() and self.evidence.parsers.supports(p.name))
 
     def _build(self) -> None:
         import ipywidgets as w
@@ -222,14 +223,16 @@ class StructureApp:
         try:
             if uploads:
                 name, content = uploads[0]
-                result = self.service.parse(content, name)
+                self.evidence.parse_evidence.execute(UploadedFile(name=name, data=content))
                 try:
                     self.upload.value = ()            # the next Parse uses the picker again
                 except Exception:
                     pass
-                return self.show(self.service.write(result, name))
+                return self.show(self.evidence.parsed.json_path(name))
             if self.picker.value:
-                return self.show(self.service.extract(Path(self.picker.value)))
+                path = Path(self.picker.value)
+                self.evidence.parse_evidence.execute(path)
+                return self.show(self.evidence.parsed.json_path(path.name))
             self.status.value = "<b>Choose or upload a PDF first.</b>"
         except Exception as exc:  # shown in the app, never a crash of the notebook
             self.status.value = f"<span style='color:#991B1B'>Could not parse: {escape(str(exc))}</span>"
@@ -237,7 +240,7 @@ class StructureApp:
 
     def show(self, json_path: Path) -> Path:
         self.json_path = Path(json_path)
-        document = self.service.load(self.json_path)
+        document = json.loads(self.json_path.read_text(encoding="utf-8"))
         self.status.value = f"Saved: <code>{escape(str(self.json_path))}</code>"
         self.summary.value = summary_html(document)
         self.tree.value = tree_html(document, self.json_path.parent)

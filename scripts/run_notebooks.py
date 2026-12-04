@@ -1,11 +1,11 @@
 """Run every notebook in order: the check before tagging or pushing a release.
 
-    python scripts/run_notebooks.py            all notebooks in order, then those in the project root (DEMO, KCT_App)
-    python scripts/run_notebooks.py 04 05      only the notebooks starting with these numbers
+    python scripts/run_notebooks.py            all notebooks in notebooks/, in order
+    python scripts/run_notebooks.py 02 03      only the notebooks starting with these numbers
 
 Runs in a new temporary storage folder with the fake AI and SQLite: your storage, database and
 .env are not used, nothing is sent to an AI and nothing costs money. Notebooks run one after
-the other on the same storage, as in a demo (04 makes the data that 05 and 06 show). Outputs are
+the other on the same storage, as in a demo. Outputs are
 never written back into the notebooks.
 
 Needs nbclient and ipykernel (pip install nbclient ipykernel). Exit code 1 when a notebook fails.
@@ -31,7 +31,6 @@ def main(prefixes: list) -> int:
         return 2
 
     notebooks = sorted((ROOT / "notebooks").glob("[0-9][0-9]_*.ipynb"))
-    notebooks += sorted(ROOT.glob("*.ipynb"))          # DEMO.ipynb, KCT_App.ipynb
     if prefixes:
         notebooks = [n for n in notebooks if any(n.name.startswith(p) for p in prefixes)]
 
