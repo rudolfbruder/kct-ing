@@ -6,8 +6,8 @@ import os
 import unittest
 from unittest import mock
 
-from services.ai.attachments import Document
-from services.ai.providers.base import ProviderRequest
+from app.Domain.Ai.Data.attachments import Document
+from app.Domain.Ai.Contracts.provider import ProviderRequest
 from typing import List
 
 from pydantic import BaseModel
@@ -60,7 +60,7 @@ class GeminiProviderTest(unittest.TestCase):
     def setUp(self) -> None:
         from google.genai import types
 
-        from services.ai.providers.gemini import GeminiProvider
+        from app.Domain.Ai.Providers.gemini import GeminiProvider
 
         self.types = types
         with mock.patch("google.genai.Client"):
@@ -120,7 +120,7 @@ class GeminiProviderTest(unittest.TestCase):
 @unittest.skipUnless(installed("anthropic"), "anthropic is not installed (only needed for Claude)")
 class AnthropicProviderTest(unittest.TestCase):
     def setUp(self) -> None:
-        from services.ai.providers.anthropic import AnthropicProvider
+        from app.Domain.Ai.Providers.anthropic import AnthropicProvider
 
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test"}):
             self.provider = AnthropicProvider(platform="api", project="", region="")

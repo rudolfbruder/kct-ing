@@ -32,7 +32,7 @@ The API runs it in the background (`AssessmentsController.store`, FastAPI
 - Never decide a verdict in Python from text; the model decides, the code checks references
   and records problems.
 - Parts that fail are stored as failed; the run goes on and the verdict prompt is told.
-- Report and dashboard use the brand from `services/branding.py` (ING orange `#FF6200`, navy
+- Report and dashboard use the brand from `app/Support/branding.py` (ING orange `#FF6200`, navy
   `#000066`). The logo file is never committed (`branding/logo.png`, trademark).
 - The report PDF is "no changes" protected but not tamper-proof; the stored SHA-256 is the
   proof.

@@ -7,9 +7,9 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from routes.api import router
-from services.ai.exceptions import AiConfigurationError
-from services.database.exceptions import DatabaseConfigurationError, RecordNotFoundError
-from services.evidences.exceptions import ConversionError, InvalidEvidenceError
+from app.Domain.Ai.Exceptions import AiConfigurationError
+from app.Domain.Storage.Exceptions import DatabaseConfigurationError, RecordNotFoundError
+from app.Domain.Evidence.Exceptions import ConversionError, InvalidEvidenceError
 
 log = logging.getLogger("kct")
 

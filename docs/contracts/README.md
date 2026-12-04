@@ -4,8 +4,8 @@ JSON Schemas of what KCT hands to other applications.
 
 | File | Model | What |
 |---|---|---|
-| `run_result.v1.json` | `RunResult` (`services/bench/contract.py`) | The answer of one bench run: verdict, steps, checked citations, evidence hashes |
-| `evidence_structure.v1.md` | `PdfStructure` (`services/structure/pdf_structure.py`) | One evidence file as structured JSON: sections, paragraphs, tables, pictures, attachments |
+| `run_result.v1.json` | `RunResult` (`app/Domain/Bench/Data/run_result.py`) | The answer of one bench run: verdict, steps, checked citations, evidence hashes |
+| `evidence_structure.v1.md` | `PdfStructure` (`app/Domain/Evidence/Parsers/Pdf/pdf_structure.py`) | One evidence file as structured JSON: sections, paragraphs, tables, pictures, attachments |
 
 Versioning: adding a field raises the minor version (`SCHEMA_VERSION` 1.0 to 1.1); renaming
 or removing one raises the major version and gets a new file (`run_result.v2.json`).
@@ -13,5 +13,5 @@ or removing one raises the major version and gets a new file (`run_result.v2.jso
 After changing `RunResult`, write the file again (a test fails until it matches):
 
 ```bash
-python -c "import json; from services.bench.contract import RunResult; open('docs/contracts/run_result.v1.json', 'w').write(json.dumps(RunResult.model_json_schema(), indent=2) + '\n')"
+python -c "import json; from app.Domain.Bench.Data.run_result import RunResult; open('docs/contracts/run_result.v1.json', 'w').write(json.dumps(RunResult.model_json_schema(), indent=2) + '\n')"
 ```

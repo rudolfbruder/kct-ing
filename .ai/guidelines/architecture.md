@@ -7,10 +7,10 @@
 | `routes/api.php` | `routes/api.py`: `router.add_api_route(path, controller.method, ...)` under `/api/v1` |
 | Controllers | `controllers/*_controller.py`: read the request, call ONE service, return its data. No logic. |
 | Services | `services/<domain>/*_service.py`: all the work |
-| Service container | `services/app.py`: `boot()` builds every service once (`lru_cache`), returns the `App` dataclass |
-| Repositories | `services/database/contracts.py` (Protocols) + `drivers/` |
+| Service container | `bootstrap/app.py`: `boot()` builds every service once (`lru_cache`), returns the `App` dataclass |
+| Repositories | `app/Domain/Storage/Contracts/bench_repository.py` (Protocols) + `drivers/` |
 | Filesystem disks | `services/files/disks/` (`local`, `gcs`) |
-| Laravel AI SDK | `services/ai/` (`Agent`, providers) |
+| Laravel AI SDK | `app/Domain/Ai/` (`Agent`, providers) |
 | Spatie Data | pydantic models in `services/<domain>/data.py` |
 | Factories | `factories/` (fake data only) |
 
@@ -23,13 +23,13 @@ copy somewhere else.
 | Folder | Domain | Guideline |
 |---|---|---|
 | `services/control_testing/` | Interpretation: control details + test plan into test steps | `interpretation.md` |
-| `services/evidences/` | Evidence: upload, conversion, splitting | `evidence.md` |
+| `app/Domain/Evidence/` | Evidence: upload, conversion, splitting | `evidence.md` |
 | `services/assessment/` | Assessment: verdicts per step, report | `assessment.md` |
-| `services/bench/` | Bench: cases with desired results, runs, scores | `cases-and-logic.md` |
+| `app/Domain/Bench/` | Bench: cases with desired results, runs, scores | `cases-and-logic.md` |
 | `services/importing/` | SharePoint import | `importing-cases.md` |
-| `services/database/`, `services/files/` | Storage | `storage.md` |
-| `services/ai/` | Agents and providers | `ai-agents.md` |
-| `services/presentation/` | Notebook blocks and Jupyter apps | `notebooks-and-apps.md` |
+| `app/Domain/Storage/`, `services/files/` | Storage | `storage.md` |
+| `app/Domain/Ai/` | Agents and providers | `ai-agents.md` |
+| `app/Presentation/` | Notebook blocks and Jupyter apps | `notebooks-and-apps.md` |
 | `services/maintenance/` | `CleanupService` (notebook 00) | - |
 | `services/playground/` | `AskService`: the "What is 5+2?" smoke test | - |
 
@@ -40,7 +40,7 @@ Words used everywhere (code, logs, docs): **Case**, **Interpretation**, **Eviden
 ## Configuration
 
 - All settings are `KCT_*` environment variables, read by `settings()` in
-  `services/config.py` into the frozen `Settings` dataclass. `.env` is loaded by the app
+  `app/Support/config.py` into the frozen `Settings` dataclass. `.env` is loaded by the app
   (no python-dotenv); variables already set win; `KCT_ENV_FILE=""` disables it.
 - `settings()` is cached: code that changes the environment at run time must call
   `settings.cache_clear()` (see `testing.md`).

@@ -116,7 +116,7 @@ cmd_ask() {
   local question="${1:-What is 5+2?}"
   KCT_QUESTION="$question" "$PYTHON" -c '
 import os
-from services.app import boot
+from bootstrap.app import boot
 result = boot().ask.ask(os.environ["KCT_QUESTION"])
 print(result.answer)
 print(f"({result.provider}/{result.model}, {result.input_tokens} in / {result.output_tokens} out tokens, {result.duration_ms} ms)")

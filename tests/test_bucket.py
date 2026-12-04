@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from services.evidences.bucket import BucketConverter
-from services.evidences.docx_attachments import embedded_files, make_ole10native, parse_ole10native
-from services.evidences.docx_converter import DocxConverter
+from app.Domain.Evidence.Services.bucket import BucketConverter
+from app.Domain.Evidence.Services.docx_attachments import embedded_files, make_ole10native, parse_ole10native
+from app.Domain.Evidence.Services.docx_converter import DocxConverter
 
 HAS_FACTORY = all(importlib.util.find_spec(m) for m in ("docx", "openpyxl", "PIL", "extract_msg", "reportlab"))
 

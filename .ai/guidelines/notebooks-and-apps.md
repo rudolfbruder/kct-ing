@@ -21,10 +21,10 @@ notebook with `ipywidgets`: no web server, no open port.
 
 | App | Class | Notebook |
 |---|---|---|
-| Control testing (case, steps, evidence, assess, result, history) | `KctApp`, `services/presentation/app.py` | `KCT_App.ipynb` |
-| Bench (test steps, run history, evidence, new run; import/export) | `BenchApp`, `services/presentation/bench_app.py` | `notebooks/13_bench.ipynb` (last cell) |
-| Converter (documents to PDF buckets) | `services/presentation/converter_app.py` | `KCT_Converter.ipynb` |
-| Evidence structure (PDF to JSON tree) | `services/presentation/structure_viewer.py` (`StructureApp`, `show_structure`) | `notebooks/14_evidence_structure.ipynb` |
+| Control testing (case, steps, evidence, assess, result, history) | `KctApp`, `app/Presentation/app.py` | `KCT_App.ipynb` |
+| Bench (test steps, run history, evidence, new run; import/export) | `BenchApp`, `app/Presentation/bench_app.py` | `notebooks/13_bench.ipynb` (last cell) |
+| Converter (documents to PDF buckets) | `app/Presentation/converter_app.py` | `KCT_Converter.ipynb` |
+| Evidence structure (PDF to JSON tree) | `app/Presentation/structure_viewer.py` (`StructureApp`, `show_structure`) | `notebooks/14_evidence_structure.ipynb` |
 
 Rules for app code:
 
@@ -36,7 +36,7 @@ Rules for app code:
 - Show content in `ipywidgets.HTML` widgets and replace their value. Displaying into
   `Output` widgets shows content twice in VS Code; use an `Output` only where a live display
   handle is needed (the progress bar).
-- Settings screen (`BenchApp`, button at the top): `services/settings_service.py`. Only fields
+- Settings screen (`BenchApp`, button at the top): `app/Support/settings_service.py`. Only fields
   in `FIELDS` can change; secrets never; what needs a restart (database, folders) is read-only.
   `apply()` sets the environment, clears the `settings()` cache, rebuilds AI providers and the
   objects `boot()` made (Word engine, splitters), and puts everything back when a value is refused.
@@ -49,6 +49,6 @@ Rules for app code:
 - Space cards apart (`CARD_GAP`); the HTML widget has no gap of its own.
 - Downloads: `data:` links (`_download_link`), they work in JupyterLab and VS Code.
 - Look: `STYLE` from `app.py` (Flowbite-like CSS scoped to `.kct-app`), blocks from
-  `services/presentation/notebook.py` (`banner`, `notice`, `Progress`, badges), ING colours.
+  `app/Presentation/notebook.py` (`banner`, `notice`, `Progress`, badges), ING colours.
 - `KctApp` shows tabs that are not ready yet greyed out, marked "soon".
 - After changing app code, the user must restart the kernel; say so.

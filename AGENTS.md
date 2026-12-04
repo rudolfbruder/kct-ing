@@ -25,7 +25,7 @@ you work on, in `.ai/guidelines/`:
 ## The rules that matter most
 
 1. No real ING data and no secrets in the repository; fake data from `factories/` only.
-2. Controllers and apps only call services; services are built once in `services/app.py`.
+2. Controllers and apps only call services; services are built once in `bootstrap/app.py`.
 3. Tests and every notebook pass, with the fake AI, before any commit:
    `python -m unittest discover tests` and `python scripts/run_notebooks.py`.
 4. The bench never sends the desired results to the AI.

@@ -6,11 +6,11 @@ import unittest
 from pathlib import Path
 
 from factories import ExcelFactory, MsgFactory, PdfFactory
-from services.ai.attachments import Document
-from services.evidences.docx_converter import DocxConverter
-from services.evidences.evidence_service import EvidenceService
-from services.evidences.evidence_splitter import EvidenceSplitter
-from services.evidences.units import EvidenceUnit
+from app.Domain.Ai.Data.attachments import Document
+from app.Domain.Evidence.Services.docx_converter import DocxConverter
+from app.Domain.Evidence.Services.evidence_service import EvidenceService
+from app.Domain.Evidence.Services.evidence_splitter import EvidenceSplitter
+from app.Domain.Evidence.Services.units import EvidenceUnit
 
 
 def pdf_unit(pages: int) -> EvidenceUnit:

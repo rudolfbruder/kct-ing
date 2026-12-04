@@ -16,19 +16,19 @@ for _package in ("docx", "pypdf", "reportlab"):
         raise unittest.SkipTest(f"{_package} is not installed (needed for the fake evidence)")
 
 from factories import BenchCaseFactory  # noqa: E402
-from services.ai.attachments import Document  # noqa: E402
-from services.bench.case_service import CaseExistsError, CaseService  # noqa: E402
-from services.bench.contract import Citation, RunResult, StepOutcome  # noqa: E402
-from services.bench.data import CaseInput  # noqa: E402
-from services.bench.quotes import QuoteChecker, normalise  # noqa: E402
-from services.bench.run_service import RunService  # noqa: E402
-from services.bench.scoring import score  # noqa: E402
-from services.config import settings  # noqa: E402
-from services.database.drivers.bench_memory import MemoryBenchRepository  # noqa: E402
-from services.database.drivers.bench_sqlite import SqliteBenchRepository  # noqa: E402
-from services.database.exceptions import DatabaseConfigurationError, RecordNotFoundError  # noqa: E402
-from services.evidences.evidence_service import EvidenceService  # noqa: E402
-from services.evidences.uploads import UploadedFile  # noqa: E402
+from app.Domain.Ai.Data.attachments import Document  # noqa: E402
+from app.Domain.Bench.Services.case_service import CaseExistsError, CaseService  # noqa: E402
+from app.Domain.Bench.Data.run_result import Citation, RunResult, StepOutcome  # noqa: E402
+from app.Domain.Bench.Data.case import CaseInput  # noqa: E402
+from app.Domain.Bench.Services.quote_checker import QuoteChecker, normalise  # noqa: E402
+from app.Domain.Bench.Services.run_service import RunService  # noqa: E402
+from app.Domain.Bench.Services.scoring import score  # noqa: E402
+from app.Support.config import settings  # noqa: E402
+from app.Domain.Storage.Drivers.memory_bench_repository import MemoryBenchRepository  # noqa: E402
+from app.Domain.Storage.Drivers.sqlite_bench_repository import SqliteBenchRepository  # noqa: E402
+from app.Domain.Storage.Exceptions import DatabaseConfigurationError, RecordNotFoundError  # noqa: E402
+from app.Domain.Evidence.Services.evidence_service import EvidenceService  # noqa: E402
+from app.Domain.Evidence.Data.uploaded_file import UploadedFile  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -231,7 +231,7 @@ class RunServiceTest(FakeAiTest):
         self.assertTrue(messages[-1].startswith("✅"))
 
     def test_the_desired_results_never_reach_the_ai(self) -> None:
-        from services.ai.agent import Agent
+        from app.Domain.Ai.Agents.agent import Agent
 
         reference, cases, runs = self.seeded()
         sent = []
@@ -287,7 +287,7 @@ class RunServiceTest(FakeAiTest):
 
     def test_a_failed_run_is_stored_as_failed(self) -> None:
         reference, _, runs = self.seeded()
-        with mock.patch("services.bench.run_service.BenchVerdictAgent.prompt", side_effect=RuntimeError("boom")):
+        with mock.patch("app.Domain.Bench.Services.run_service.BenchVerdictAgent.prompt", side_effect=RuntimeError("boom")):
             with self.assertRaises(RuntimeError), self.assertLogs("kct", "ERROR"):
                 runs.launch(reference)
         [meta] = runs.list(reference)
@@ -312,7 +312,7 @@ class ContractTest(unittest.TestCase):
 
 class BootTest(FakeAiTest):
     def test_bigquery_boots_but_the_bench_says_not_yet(self) -> None:
-        from services.database.manager import bench_repository
+        from app.Domain.Storage.Services.database_manager import bench_repository
 
         with mock.patch.dict(os.environ, {"KCT_DB_DRIVER": "bigquery"}):
             settings.cache_clear()

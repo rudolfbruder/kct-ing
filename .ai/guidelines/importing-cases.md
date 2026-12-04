@@ -5,14 +5,14 @@ There are two ways cases come into KCT. Do not mix them up:
 | | Bench cases | SharePoint import |
 |---|---|---|
 | What | Test steps given by the business, with the desired result and reason per step | A control folder: control details + test plan (PDF), evidence |
-| Code | `services/bench/case_service.py` (`kct.bench_cases`) | `services/importing/case_import_service.py` (`kct.importer`) |
+| Code | `app/Domain/Bench/Services/case_service.py` (`kct.bench_cases`) | `services/importing/case_import_service.py` (`kct.importer`) |
 | Steps come from | The business (the JSON) | The AI (interpretation) |
 | Evidence folder | `KCT_BENCH_EVIDENCES_ROOT/<reference>/` (default `storage/bench/evidences/`) | `KCT_EVIDENCES_ROOT/<case>/` (default `storage/evidences/`) |
 
 ## Bench cases: the JSON format
 
 One format for seeding, importing, exporting and the API later: `{"cases": [...]}`, validated
-by `CaseFile` / `CaseInput` in `services/bench/data.py`. Sample:
+by `CaseFile` / `CaseInput` in `app/Domain/Bench/Data/case.py`. Sample:
 `docs/samples/bench_cases_SAMPLE.json`.
 
 ```json
@@ -54,7 +54,7 @@ the model enforces (keep them, and test any new one):
 ## Evidence of a bench case
 
 - Uploaded with `upload_evidence(reference, [UploadedFile(...)])`; the case must exist.
-- Stored by `EvidenceService.store`: allowed types are in `services/evidences/units.py`
+- Stored by `EvidenceService.store`: allowed types are in `app/Domain/Evidence/Services/units.py`
   (`EVIDENCE_SUFFIXES`); the same name replaces the file.
 - `evidence_files(reference)` lists the files with size and SHA-256. Converted files (a PDF
   next to a `.docx`, `.xlsx.md`, ...) are never listed as evidence.

@@ -2,14 +2,14 @@
 
 The business gives, per case, the test steps, the desired result and reason per step, and the
 evidence. The bench runs the AI over the evidence and scores its answer against the desired
-one, so prompts and logic can be tuned until they agree. Code: `services/bench/`.
+one, so prompts and logic can be tuned until they agree. Code: `app/Domain/Bench/`.
 
 ```
 kct.bench_cases   CaseService   cases: create, update, find, list, import/export, evidence
 kct.bench_runs    RunService    runs: start, run, launch (= start + run), list, find, result, score
 ```
 
-Both are built once in `services/app.py` (`boot()`). The notebook, the app and the API later
+Both are built once in `bootstrap/app.py` (`boot()`). The notebook, the app and the API later
 call the same objects. Controllers and the app only call services; logic goes in services.
 
 ## Rule 1: the desired results never reach the AI
@@ -40,7 +40,7 @@ checks every prompt; keep it passing.
 A failed part is stored as failed and the run goes on. Any other error marks the run `failed`
 with the error text, then re-raises.
 
-## Quote checks (`services/bench/quotes.py`)
+## Quote checks (`app/Domain/Bench/Services/quote_checker.py`)
 
 | Check | Meaning |
 |---|---|
@@ -73,8 +73,8 @@ with the error text, then re-raises.
 
 ## Storage
 
-- `BenchRepository` (`services/database/contracts.py`); drivers `bench_memory.py` and
-  `bench_sqlite.py`; picked by `bench_repository()` in `services/database/manager.py`.
+- `BenchRepository` (`app/Domain/Storage/Contracts/bench_repository.py`); drivers `bench_memory.py` and
+  `bench_sqlite.py`; picked by `bench_repository()` in `app/Domain/Storage/Services/database_manager.py`.
 - `KCT_DB_DRIVER=bigquery`: not built yet. `boot()` still works; the bench raises
   `DatabaseConfigurationError` on first use. When building it, follow the existing BigQuery
   driver: DML (`INSERT`/`UPDATE`), never streaming inserts (streamed rows cannot be updated
@@ -92,7 +92,7 @@ with the error text, then re-raises.
 - Change the answer schemas (`agents/answers.py`) and the fake answers
   (`tests/fixtures/fake_ai/bench_*.json`) together.
 
-## The app (`services/presentation/bench_app.py`, `notebooks/13_bench.ipynb`)
+## The app (`app/Presentation/bench_app.py`, `notebooks/13_bench.ipynb`)
 
 - Tabs, all for the case chosen at the top: 1 Test steps, 2 Run history, 3 Evidence,
   4 New run. Import / export is a header button that switches to a view of its own (it is

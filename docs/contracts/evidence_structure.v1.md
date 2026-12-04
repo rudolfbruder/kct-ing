@@ -1,6 +1,6 @@
 # Evidence structure, version 1 (`kct.evidence-structure/1`)
 
-The JSON that `EvidenceStructureService` (`services/structure/`) writes for one evidence file,
+The JSON that `EvidenceStructureService` (`app/Domain/Evidence/Parsers/Pdf/`) writes for one evidence file,
 as `structure.json`. It is made without AI: the same file always gives the same JSON.
 Paths in it (`file`) are relative to the folder of `structure.json`.
 

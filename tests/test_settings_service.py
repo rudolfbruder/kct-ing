@@ -8,10 +8,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from services.config import settings
-from services.evidences.docx_converter import DocxConverter
-from services.evidences.evidence_service import EvidenceService
-from services.settings_service import FIELDS, SettingsService, docx_engines, gemini_models, self_env_file
+from app.Support.config import settings
+from app.Domain.Evidence.Services.docx_converter import DocxConverter
+from app.Domain.Evidence.Services.evidence_service import EvidenceService
+from app.Support.settings_service import FIELDS, SettingsService, docx_engines, gemini_models, self_env_file
 
 
 class SettingsServiceTest(unittest.TestCase):
@@ -64,7 +64,7 @@ class SettingsServiceTest(unittest.TestCase):
         self.assertEqual(settings().pdf_max_pages, 50)                    # put back
 
     def test_engines_offered_are_installed(self) -> None:
-        with mock.patch("services.evidences.libreoffice.binary", return_value=None):
+        with mock.patch("app.Domain.Evidence.Services.libreoffice.binary", return_value=None):
             self.assertNotIn("libreoffice", docx_engines())
             self.assertEqual(docx_engines()[-1], "builtin")             # always works
 
@@ -87,7 +87,7 @@ class SettingsServiceTest(unittest.TestCase):
         self.assertIn("set the Google Cloud project", gemini_models("", "europe-west4")[1])
 
     def test_project_from_the_google_login(self) -> None:
-        from services.config import detected_gcp_project
+        from app.Support.config import detected_gcp_project
 
         detected_gcp_project.cache_clear()
         self.addCleanup(detected_gcp_project.cache_clear)

@@ -3,7 +3,7 @@
     StructuredPdfFactory().create(folder)          writes EV-07_user_access_review_SAMPLE.pdf
     StructuredPdfFactory(bookmarks=False).make()   the PDF as bytes, without bookmarks
 
-What is inside (pure Python, services/evidences/simple_pdf.py, so it also runs on the ING
+What is inside (pure Python, app/Support/Pdf/simple_pdf.py, so it also runs on the ING
 machine):
     page 1   running header, logo and "Page N of 4" footer on every page (repeated lines),
              a title, numbered headings, paragraphs, and a ruled table (borders drawn) with
@@ -25,7 +25,7 @@ from typing import List, Union
 
 from factories.images import plain_png
 from factories.pdf_factory import save_bytes
-from services.evidences.simple_pdf import SimplePdf, text_width
+from app.Support.Pdf.simple_pdf import SimplePdf, text_width
 
 PAGES = 4
 LEFT = 56

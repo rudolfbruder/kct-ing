@@ -1,6 +1,6 @@
 # Runtime data: never commit. Real evidence must not reach the repo.
-storage/
-!storage/.gitkeep
+/storage/
+!/storage/.gitkeep
 
 # Databases and logs, wherever they are (KCT_DB_PATH can point outside storage/)
 *.sqlite

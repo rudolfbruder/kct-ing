@@ -16,10 +16,10 @@ from unittest import mock
 from factories.pdf_factory import save_bytes
 from factories.structured_pdf_factory import (EXPORT_HEADER, EXPORT_ROWS, GRID_HEADER, GRID_ROWS, SIGN_OFF,
                                               StructuredPdfFactory)
-from services.evidences.simple_pdf import SimplePdf
-from services.structure.pdf_layout import read_layout
-from services.structure.pdf_structure import SCHEMA, PdfStructure, has_header, slug
-from services.structure.structure_service import EvidenceStructureService, UnsupportedEvidence
+from app.Support.Pdf.simple_pdf import SimplePdf
+from app.Domain.Evidence.Parsers.Pdf.pdf_layout import read_layout
+from app.Domain.Evidence.Parsers.Pdf.pdf_structure import SCHEMA, PdfStructure, has_header, slug
+from app.Domain.Evidence.Services.evidence_structure_service import EvidenceStructureService, UnsupportedEvidence
 from tests.test_without_packages import hidden
 
 HAS_WIDGETS = importlib.util.find_spec("ipywidgets") is not None
@@ -212,7 +212,7 @@ class ServiceTest(unittest.TestCase):
 @unittest.skipUnless(HAS_WIDGETS, "needs ipywidgets")
 class ViewerTest(unittest.TestCase):
     def test_tree_and_app(self) -> None:
-        from services.presentation.structure_viewer import StructureApp, tree_html
+        from app.Presentation.structure_viewer import StructureApp, tree_html
 
         folder = Path(tempfile.mkdtemp())
         StructuredPdfFactory().create(folder / "evidence")

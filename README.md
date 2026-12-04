@@ -65,7 +65,7 @@ Tabs and buttons of later releases are shown greyed out, marked 'soon'.
 | History | Every earlier run: its documents and test steps, the case's evidence, assessments and the result; **Continue with these test steps** uses them again without the AI |
 
 `MODE` in the first cell: `fake` (sample answers after 1-3 seconds), `live` (Gemini from `.env`) or `replay`.
-It is built with `ipywidgets` (`services/presentation/app.py`, class `KctApp`); every button
+It is built with `ipywidgets` (`app/Presentation/app.py`, class `KctApp`); every button
 calls a plain method (`create_case`, `interpret`, `upload_evidence`, `run_assessment`, `show_result`, `import_zip`),
 so the same steps work from code, and the services do the work as everywhere else.
 
@@ -87,7 +87,7 @@ cells and use the tabs; after each step a **Next** button leads to the next tab.
 **Run all** (next to the case) does tabs 2 to 5 in one click: test steps, assessment, result.
 
 `MODE` in the first cell: `fake` (sample answers after 1-3 seconds), `live` (Gemini from `.env`) or `replay`.
-It is built with `ipywidgets` (`services/presentation/app.py`, class `KctApp`); every button
+It is built with `ipywidgets` (`app/Presentation/app.py`, class `KctApp`); every button
 calls a plain method (`create_case`, `interpret`, `upload_evidence`, `run_assessment`, `show_result`, `import_zip`, `run_all`),
 so the same steps work from code, and the services do the work as everywhere else.
 
@@ -444,11 +444,11 @@ Thinking tokens count against the output limits. If a call fails with
 ## Using the services from a notebook
 
 All work lives in services; the API controllers only translate HTTP to service
-calls. `services/app.py` builds every service once, and both `routes/api.py`
+calls. `bootstrap/app.py` builds every service once, and both `routes/api.py`
 and notebooks use it, so a notebook runs exactly the code the API runs.
 
 ```python
-from services.app import boot
+from bootstrap.app import boot
 
 kct = boot()                                   # reads KCT_* env vars, sets up logging
 kct.ask.ask("What is 5+2?").answer             # smoke test of the AI provider
@@ -736,7 +736,7 @@ needs to update each step's status.
 
 To add another backend later, such as Cloud SQL:
 
-1. Add a driver in `services/database/drivers/` (or `services/files/disks/`).
+1. Add a driver in `app/Domain/Storage/drivers/` (or `services/files/disks/`).
 2. Add a branch for it in that folder's `manager.py`.
 
 ### Print test steps from the terminal or a notebook
@@ -800,8 +800,8 @@ kct.docx_converter.convert(Path("x.docx"))              # the converters on thei
 kct.excel_converter.convert(Path("y.xlsx"))             # for any file, also outside the folder
 ```
 
-The logic is in two services, `DocxConverter` (`services/evidences/docx_converter.py`)
-and `ExcelConverter` (`services/evidences/excel_converter.py`). `EvidenceService`
+The logic is in two services, `DocxConverter` (`app/Domain/Evidence/Services/docx_converter.py`)
+and `ExcelConverter` (`app/Domain/Evidence/Services/excel_converter.py`). `EvidenceService`
 only finds the files and hands each to the right converter.
 
 Two engines, picked by `engine="auto"`:
@@ -882,7 +882,7 @@ an upload can never leave the case's folder.
 **Units and parts.** Each uploaded file is one *unit*. An email is one unit
 together with its attachments, so the model sees the approval in the email
 next to the log attached to it. A unit that is too big for one call is split
-into *parts* (`EvidenceSplitter`, `services/evidences/evidence_splitter.py`):
+into *parts* (`EvidenceSplitter`, `app/Domain/Evidence/Services/evidence_splitter.py`):
 
 | Kind | Split |
 |---|---|
@@ -907,7 +907,7 @@ case.parts()      # split, as the assessment will send them
 
 Evidence often arrives as Outlook emails (`.msg`): approvals, confirmations,
 forwarded reports. The models cannot open `.msg`, so `MsgConverter`
-(`services/evidences/msg_converter.py`) turns an email into:
+(`app/Domain/Evidence/Services/msg_converter.py`) turns an email into:
 
 | Output | Contents |
 |---|---|
@@ -1075,7 +1075,7 @@ as JSON).
 ## Without python-docx, pypdf, Pillow or reportlab
 
 On a machine where they cannot be installed (the ING workbench), KCT uses its own
-standard-library stand-ins, automatically: `services/evidences/pdf_lite.py` for reading,
+standard-library stand-ins, automatically: `app/Support/Pdf/pdf_lite.py` for reading,
 splitting and quoting PDFs (instead of pypdf), the `builtin` Word engine for Word to PDF, and
 `factories/docx_lite.py`, `plain_png()` and `simple_pdf.py` for the fake evidence (instead of
 python-docx, Pillow and reportlab). The assessment's PDF report still needs reportlab. Where the real packages are installed, they are used. `tests/test_without_packages.py`
@@ -1084,7 +1084,7 @@ checks it all, a whole bench run included.
 ## Evidence structure: a PDF as JSON
 
 Before the effectiveness check, each PDF evidence file can be turned into structured JSON
-(`services/structure/`, no AI, no package needed): sections (from bookmarks, else headings,
+(`app/Domain/Evidence/Parsers/Pdf/`, no AI, no package needed): sections (from bookmarks, else headings,
 else pages), and in each section paragraphs, tables (with or without drawn borders, over
 several pages, with wrapped cells), pictures (saved as files) and files embedded in the PDF
 (PDFs among them parsed the same way). The same file always gives the same JSON.
@@ -1105,11 +1105,11 @@ so an unusual table can come out with columns split or joined.
 The business gives, per case, the test steps, the result each step should get (pass or fail)
 and the reason, and the evidence. The bench runs the AI over the evidence and compares its
 answer with the desired one, so prompts and logic can be tuned until they agree. Code:
-`services/bench/`. Storage: `memory` or `sqlite` (BigQuery tables come later; with
+`app/Domain/Bench/`. Storage: `memory` or `sqlite` (BigQuery tables come later; with
 `KCT_DB_DRIVER=bigquery` the rest of the app works, and the bench says it is not ready).
 
 ```python
-from services.app import boot
+from bootstrap.app import boot
 from factories import BenchCaseFactory
 
 kct = boot()
@@ -1120,7 +1120,7 @@ run.score       # RunScore: desired vs AI per step, verdict match, evidence matc
 ```
 
 **The app** (last cell of `notebooks/13_bench.ipynb`, `BenchApp` in
-`services/presentation/bench_app.py`): pick a case at the top, then the tabs **1 Test steps** (the steps with their desired results and the last run's result; **+ New case** in the case list, **Edit**), **2 Run history** (every run; pick one to see the result vs desired per step with checked quotes), **3 Evidence** (add files), **4 New run** (live progress). **Import / export** (a button at the top) works on all cases: JSON in and out. **Settings** (a button at the top): AI provider (fake or Gemini) and model, Google Cloud project (found from your Google login when empty) and region (EU regions prefilled; **Find models** lists the Gemini models of the chosen region), Word engine (only the installed ones), PDF splitting; **Apply** for this session, or **Apply and save to .env**; **Test AI: What is 5+2?** applies them and asks the AI one small question (`services/settings_service.py`; API keys are never shown or saved). Every button calls a plain
+`app/Presentation/bench_app.py`): pick a case at the top, then the tabs **1 Test steps** (the steps with their desired results and the last run's result; **+ New case** in the case list, **Edit**), **2 Run history** (every run; pick one to see the result vs desired per step with checked quotes), **3 Evidence** (add files), **4 New run** (live progress). **Import / export** (a button at the top) works on all cases: JSON in and out. **Settings** (a button at the top): AI provider (fake or Gemini) and model, Google Cloud project (found from your Google login when empty) and region (EU regions prefilled; **Find models** lists the Gemini models of the chosen region), Word engine (only the installed ones), PDF splitting; **Apply** for this session, or **Apply and save to .env**; **Test AI: What is 5+2?** applies them and asks the AI one small question (`app/Support/settings_service.py`; API keys are never shown or saved). Every button calls a plain
 method, so the same works from code.
 
 **Cases** (`kct.bench_cases`): `create`, `update`, `archive` / `restore`, `find`, `list`,
@@ -1158,7 +1158,7 @@ in the background); `list`, `find`, `result`, `score`. A run:
 2. converts and splits the evidence the same way as the assessment;
 3. asks the AI per evidence part what it shows for every step, with exact quotes; only the
    step references and descriptions are sent, never the desired results;
-4. checks every quote against the documents sent (`services/bench/quotes.py`):
+4. checks every quote against the documents sent (`app/Domain/Bench/Services/quote_checker.py`):
    `verified`, `wrong_page`, `not_found` or `unverifiable` (pictures, scans);
 5. asks the AI once more for the result of each step (`pass`, `fail`, `no_evidence`) and the
    verdict, naming the citations that prove it;
@@ -1179,7 +1179,7 @@ SELECT case_reference, step_ref, quote, note FROM bench_citations WHERE "check" 
 ## Branding
 
 The PDF report (and, from the demo release on, the dashboard) uses ING's colours, orange
-`#FF6200` and navy `#000066` (`services/branding.py`), and shows the ING logo on every page when
+`#FF6200` and navy `#000066` (`app/Support/branding.py`), and shows the ING logo on every page when
 the file is there. The logo is a trademark and this repository is public, so it is never
 committed: put the official file from ING's brand portal at `branding/logo.png` or set
 `KCT_BRAND_LOGO` (see `branding/README.md`). Without it, "ING" appears as a wordmark in orange.
@@ -1246,7 +1246,7 @@ Claude providers send and how they read answers, with the network call replaced.
 ## Code layout
 
 Laravel-style: routes bind to controllers, controllers only call services.
-All work is in services, built once by `services/app.py` for the API and notebooks.
+All work is in services, built once by `bootstrap/app.py` for the API and notebooks.
 
 ```
 main.py                         App, logging, exception -> HTTP status mapping
@@ -1347,7 +1347,7 @@ storage/                        uploads/, outputs/, evidences/, logs/, database.
 ### Writing an agent
 
 ```python
-from services.ai.agent import Agent
+from app.Domain.Ai.Agents.agent import Agent
 
 class EvidenceVerdictAgent(Agent):
     name = "evidence_verdict"          # also the fake fixture name

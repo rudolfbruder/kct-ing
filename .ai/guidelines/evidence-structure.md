@@ -1,8 +1,8 @@
 # Evidence structure: PDF to JSON before the effectiveness check
 
-Code: `services/structure/`. Service: `kct.structures` (`EvidenceStructureService`).
+Code: `app/Domain/Evidence/Parsers/Pdf/`. Service: `kct.structures` (`EvidenceStructureService`).
 Contract: `docs/contracts/evidence_structure.v1.md`. Notebook: `notebooks/14_evidence_structure.ipynb`.
-Viewer and app: `services/presentation/structure_viewer.py`. Tests: `tests/test_structure.py`.
+Viewer and app: `app/Presentation/structure_viewer.py`. Tests: `tests/test_structure.py`.
 
 ## Decisions (do not undo without asking)
 

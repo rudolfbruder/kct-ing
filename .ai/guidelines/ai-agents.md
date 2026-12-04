@@ -2,7 +2,7 @@
 
 ## An agent is one job for a model
 
-`services/ai/agent.py` (`Agent`), most agents extend `PromptFileAgent`
+`app/Domain/Ai/Agents/agent.py` (`Agent`), most agents extend `PromptFileAgent`
 (`services/control_testing/agents/prompt_file_agent.py`):
 
 ```python
@@ -33,7 +33,7 @@ A new agent needs, in one commit:
 - Answers are structured (`output_schema`). Ask for exact quotes and references, never for
   free text the code has to parse.
 - The model's output is checked, not trusted: references (`services/assessment/references.py`),
-  quotes (`services/bench/quotes.py`), unknown step references dropped and logged.
+  quotes (`app/Domain/Bench/Services/quote_checker.py`), unknown step references dropped and logged.
 - An answer cut at `max_tokens` raises `AiOutputTruncatedError`; an answer that does not
   match the schema raises `AiInvalidOutputError`. Raise the agent's limit, do not hide the error.
 - `temperature` defaults to `KCT_TEMPERATURE` (0).
@@ -49,12 +49,12 @@ A new agent needs, in one commit:
 
 - `KCT_AI_RECORD=<name>` with a real provider also saves every answer, for replay in demos.
   Recordings hold the model's text only, never the documents.
-- `services/ai/manager.py` builds providers lazily, so a missing SDK only fails when used.
+- `app/Domain/Ai/Services/provider_manager.py` builds providers lazily, so a missing SDK only fails when used.
 - `KCT_FAKE_DELAY="1-3"` makes the fake wait like a real model (for the apps' loaders).
 
 ## Attachments
 
-`Document(data, title, mime_type)` (`services/ai/attachments.py`). Models read PDF, text
+`Document(data, title, mime_type)` (`app/Domain/Ai/Data/attachments.py`). Models read PDF, text
 (`.md`, `.txt`, `.csv`) and images. Everything else is converted first (see `evidence.md`).
 The title is what the model cites, so keep titles unique and meaningful.
 

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 
-from services.config import Settings
+from app.Support.config import Settings
 
 FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 

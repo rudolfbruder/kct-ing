@@ -8,7 +8,7 @@
 | `sqlite` | `KCT_DB_PATH` (default `storage/database.sqlite`) | demos and local work; notebooks 04-06 need it |
 | `bigquery` | `KCT_BQ_DATASET` in `KCT_PROJECT_ID`, `KCT_BQ_LOCATION` | ING; tested there, not locally |
 
-- Contracts (Protocols) in `services/database/contracts.py`:
+- Contracts (Protocols) in `app/Domain/Storage/Contracts/bench_repository.py`:
   `CaseInterpretationRepository`, `AssessmentRepository`, `BenchRepository`. Callers depend on
   the contract only; `manager.py` picks the driver (`repository()`, `bench_repository()`).
 - Every driver behaves the same: UUID IDs made in code (BigQuery has no auto-increment),

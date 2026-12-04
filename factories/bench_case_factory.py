@@ -78,7 +78,7 @@ class BenchCaseFactory:
 
     def seed(self, kct) -> str:
         """Import the case into the app (create or update) and upload its evidence. Returns the reference."""
-        from services.evidences.uploads import UploadedFile
+        from app.Domain.Evidence.Data.uploaded_file import UploadedFile
 
         kct.bench_cases.import_json(self.data())
         kct.bench_cases.upload_evidence(REFERENCE, [UploadedFile(name=n, data=d) for n, d in self.evidence()])

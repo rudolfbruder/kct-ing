@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from services.branding import brand
-from services.config import settings
+from app.Support.branding import brand
+from app.Support.config import settings
 
 
 def placeholder_logo() -> Path:
@@ -23,7 +23,7 @@ def placeholder_logo() -> Path:
 class BrandingTest(unittest.TestCase):
     def with_logo(self, logo: Path):
         config = dataclasses.replace(settings(), brand_logo=logo)
-        return mock.patch("services.branding.settings", return_value=config)
+        return mock.patch("app.Support.branding.settings", return_value=config)
 
     def test_brand_colours_and_missing_logo(self) -> None:
         with self.with_logo(Path("/nowhere/logo.png")):
@@ -33,7 +33,7 @@ class BrandingTest(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec("IPython"), "IPython is not installed (it comes with Jupyter)")
     def test_dashboard_banner_shows_logo_or_wordmark(self) -> None:
-        from services.presentation import notebook as show
+        from app.Presentation import notebook as show
 
         with self.with_logo(Path("/nowhere/logo.png")):
             self.assertIn(">ING</span>", show.banner("Title").data)

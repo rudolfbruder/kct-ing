@@ -50,8 +50,8 @@ class PdfFactory:
         return buffer.getvalue()
 
     def _make_builtin(self) -> bytes:
-        """The same pages with services/evidences/simple_pdf.py (Python only)."""
-        from services.evidences.simple_pdf import SimplePdf
+        """The same pages with app/Support/Pdf/simple_pdf.py (Python only)."""
+        from app.Support.Pdf.simple_pdf import SimplePdf
 
         pdf = SimplePdf(title="Service desk log export (SAMPLE)")
         height = pdf.height

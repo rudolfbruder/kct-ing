@@ -9,11 +9,11 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from services.evidences import docx_converter
-from services.evidences.docx_builtin import sample_docx, to_pdf
-from services.evidences.docx_converter import DocxConverter
-from services.evidences.exceptions import ConversionError
-from services.evidences.simple_pdf import SimplePdf, text_width, to_winansi
+from app.Domain.Evidence.Services import docx_converter
+from app.Domain.Evidence.Services.docx_builtin import sample_docx, to_pdf
+from app.Domain.Evidence.Services.docx_converter import DocxConverter
+from app.Domain.Evidence.Exceptions import ConversionError
+from app.Support.Pdf.simple_pdf import SimplePdf, text_width, to_winansi
 
 HAS_DOCX = importlib.util.find_spec("docx") is not None and importlib.util.find_spec("PIL") is not None
 HAS_PYPDF = importlib.util.find_spec("pypdf") is not None

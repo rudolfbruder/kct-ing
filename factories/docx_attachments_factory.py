@@ -4,7 +4,7 @@
     DocxAttachmentsFactory().make()              the .docx as bytes
 
 Made-up data. The document embeds, the two ways Word does it (see
-services/evidences/docx_attachments.py):
+app/Domain/Evidence/Services/docx_attachments.py):
 
     1  an Excel workbook        as a package (Insert > Object > Excel)
     2  a PDF                    as an OLE object, Ole10Native (a file dropped into Word)
@@ -23,7 +23,7 @@ from typing import List, Tuple, Union
 from factories.excel_factory import ExcelFactory
 from factories.msg_factory import MsgFactory
 from factories.pdf_factory import PdfFactory
-from services.evidences.docx_attachments import make_ole10native
+from app.Domain.Evidence.Services.docx_attachments import make_ole10native
 
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

@@ -8,9 +8,9 @@ import unittest
 from pathlib import Path
 
 from factories import DocxFactory, ExcelFactory, MsgFactory
-from services.evidences.evidence_service import EvidenceService
-from services.evidences.docx_converter import DocxConverter
-from services.evidences.exceptions import ConversionError
+from app.Domain.Evidence.Services.evidence_service import EvidenceService
+from app.Domain.Evidence.Services.docx_converter import DocxConverter
+from app.Domain.Evidence.Exceptions import ConversionError
 
 
 class EvidenceTest(unittest.TestCase):
@@ -131,7 +131,7 @@ class MsgEvidenceTest(unittest.TestCase):
         self.assertIn("| From | Mark Pol <mark.pol@example.com> |", nested)
 
     def test_everything_is_readable_by_the_models(self) -> None:
-        from services.ai.attachments import MIME_TYPES
+        from app.Domain.Ai.Data.attachments import MIME_TYPES
 
         self.assertTrue(all(f.suffix.lower() in MIME_TYPES for f in self.result.files))
         titles = [d.title for d in self.service.attachments()]

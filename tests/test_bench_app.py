@@ -9,8 +9,8 @@ if importlib.util.find_spec("ipywidgets") is None or importlib.util.find_spec("I
     raise unittest.SkipTest("ipywidgets is not installed (Step 3 of 01_setup installs it)")
 
 from factories import BenchCaseFactory  # noqa: E402
-from services.app import App  # noqa: E402
-from services.presentation.bench_app import NEW_CASE, BenchApp  # noqa: E402
+from bootstrap.app import App  # noqa: E402
+from app.Presentation.bench_app import NEW_CASE, BenchApp  # noqa: E402
 from tests.test_bench import FakeAiTest, case_data, pdf  # noqa: E402
 
 
@@ -20,7 +20,7 @@ class BenchAppTest(FakeAiTest):
         kct = App.__new__(App)
         object.__setattr__(kct, "bench_cases", cases)
         object.__setattr__(kct, "bench_runs", runs)
-        from services.ai.ask_service import AskService
+        from app.Domain.Ai.Actions.ask_ai import AskService
 
         object.__setattr__(kct, "ask", AskService())
         return BenchApp(kct)

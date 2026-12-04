@@ -1,7 +1,7 @@
 """KCT on a machine without python-docx, pypdf, Pillow and reportlab (as the ING machine).
 
 Each test hides the packages (sys.modules[name] = None makes "import name" fail), then checks
-that the work still gets done by services/evidences/pdf_lite.py and factories/docx_lite.py.
+that the work still gets done by app/Support/Pdf/pdf_lite.py and factories/docx_lite.py.
 Where the real package is installed here, its result is the yardstick.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ import sys
 import unittest
 from unittest import mock
 
-from services.evidences.pdf_lite import PdfReader as LiteReader, PdfWriter as LiteWriter, pdf_classes
+from app.Support.Pdf.pdf_lite import PdfReader as LiteReader, PdfWriter as LiteWriter, pdf_classes
 from tests.test_bench import FakeAiTest
 
 PACKAGES = ("docx", "pypdf", "PIL", "reportlab")
@@ -60,7 +60,7 @@ class PdfLiteTest(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        from services.evidences.simple_pdf import SimplePdf
+        from app.Support.Pdf.simple_pdf import SimplePdf
 
         pdf = SimplePdf(title="t")
         for line in ("First page: SD-105112 verified 08:05", "Second page: Tretí riadok"):
@@ -85,7 +85,7 @@ class WithoutPackagesTest(FakeAiTest):
 
     def test_fake_word_evidence_without_python_docx(self) -> None:
         from factories import DocxFactory
-        from services.evidences.docx_converter import DocxConverter
+        from app.Domain.Evidence.Services.docx_converter import DocxConverter
 
         path = self.tmp / DocxFactory.name
         path.write_bytes(DocxFactory().make())
@@ -107,9 +107,9 @@ class WithoutPackagesTest(FakeAiTest):
 
     def test_splitting_without_pypdf(self) -> None:
         from factories import PdfFactory
-        from services.ai.attachments import Document
-        from services.evidences.evidence_splitter import EvidenceSplitter
-        from services.evidences.units import EvidenceUnit
+        from app.Domain.Ai.Data.attachments import Document
+        from app.Domain.Evidence.Services.evidence_splitter import EvidenceSplitter
+        from app.Domain.Evidence.Services.units import EvidenceUnit
 
         unit = EvidenceUnit(path=__import__("pathlib").Path(PdfFactory.name), kind="pdf")
         unit.groups = [[Document(PdfFactory().make(), PdfFactory.name)]]

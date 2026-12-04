@@ -1,6 +1,6 @@
 # Evidence: upload, conversion, splitting
 
-Code: `services/evidences/`. Service: `kct.evidences` (assessment) and the bench's own
+Code: `app/Domain/Evidence/`. Service: `kct.evidences` (assessment) and the bench's own
 `EvidenceService` on `KCT_BENCH_EVIDENCES_ROOT`.
 
 ## EvidenceService
@@ -41,7 +41,7 @@ Excel: leave the conversion as it is unless asked.
 
 ## Converter app and bucket (work in progress)
 
-`KCT_Converter.ipynb`, `services/evidences/bucket.py`: one folder per document with the
+`KCT_Converter.ipynb`, `app/Domain/Evidence/Services/bucket.py`: one folder per document with the
 document as PDF and everything inside it (embedded files, attachments) as PDF or picture,
 numbered (`03.01_...`), with `manifest.json`. Builtin engines without packages:
 `docx_builtin.py`, `msg_builtin.py`, `xlsx_builtin.py`, `simple_pdf.py`, `ole.py`. Not yet
@@ -52,7 +52,7 @@ used by the assessment or the bench.
 The ING machine has no python-docx, pypdf or Pillow, and nothing can be installed. Every path
 that runs there must work without them:
 
-- PDFs: `services/evidences/pdf_lite.py` (standard library only) reads pages and text and copies
+- PDFs: `app/Support/Pdf/pdf_lite.py` (standard library only) reads pages and text and copies
   page ranges. Get the classes with `pdf_classes()`: pypdf when installed, else pdf_lite. Never
   `from pypdf import ...` directly in a service.
 - Word to PDF: the `builtin` engine (`docx_builtin.py`, `simple_pdf.py`).

@@ -24,7 +24,7 @@ output, never hide them.
 
 ## Settings isolation
 
-`services.config.settings()` is cached (`lru_cache`). A test that changes `KCT_*` variables
+`app.Support.config.settings()` is cached (`lru_cache`). A test that changes `KCT_*` variables
 must clear the cache, or it reads another test's settings (this broke a bench test once):
 
 ```python
@@ -42,7 +42,7 @@ sure no test reads the developer's `.env`.
 ## The fake AI
 
 - `KCT_AI_PROVIDER=fake`: every agent answers from `tests/fixtures/fake_ai/<agent name>.json`
-  (or `.md`). See `services/ai/providers/fake.py`:
+  (or `.md`). See `app/Domain/Ai/Providers/fake.py`:
   - a JSON object: the same answer every time;
   - a JSON list: the items in turn;
   - `{"_match": [{"regex": ..., "answer": ...}], "_default": ...}`: the first rule whose regex
