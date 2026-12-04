@@ -22,7 +22,10 @@ from app.Domain.Evidence.Parsers.Pdf.pdf_layout import read_layout
 from app.Domain.Evidence.Parsers.Pdf.pdf_parse_context import PdfParseContext
 from app.Domain.Evidence.Parsers.Pdf.Steps.parse_attachments import ParseAttachments
 from app.Domain.Evidence.Parsers.Pdf.Steps.parse_headings import ParseHeadings
+from app.Domain.Evidence.Parsers.Pdf.Steps.parse_form_fields import ParseFormFields
 from app.Domain.Evidence.Parsers.Pdf.Steps.parse_images import ParseImages
+from app.Domain.Evidence.Parsers.Pdf.Steps.parse_links import ParseLinks
+from app.Domain.Evidence.Parsers.Pdf.Steps.parse_lists import ParseLists
 from app.Domain.Evidence.Parsers.Pdf.Steps.parse_metadata import ParseMetadata
 from app.Domain.Evidence.Parsers.Pdf.Steps.parse_paragraphs import ParseParagraphs
 from app.Domain.Evidence.Parsers.Pdf.Steps.parse_repeated_lines import ParseRepeatedLines
@@ -39,10 +42,7 @@ class PdfEvidenceInputParser(EvidenceInputParser):
         """A PDF inside a PDF: the same steps, its files under `prefix`."""
         context = self.start(data, file_name)
         context.prefix, context.depth = prefix, depth
-        for method in (self.parse_metadata, self.parse_repeated_content, self.parse_images, self.parse_tables,
-                       self.parse_headings, self.parse_paragraphs, self.parse_sections, self.parse_attachments):
-            method(context)
-        return self.finish(context)
+        return self.run(context)
 
     def start(self, data: bytes, file_name: str) -> PdfParseContext:
         return PdfParseContext(data=data, name=file_name, layout=read_layout(data))
@@ -62,11 +62,20 @@ class PdfEvidenceInputParser(EvidenceInputParser):
     def parse_headings(self, context: PdfParseContext) -> None:
         ParseHeadings().handle(context)
 
+    def parse_lists(self, context: PdfParseContext) -> None:
+        ParseLists().handle(context)
+
     def parse_paragraphs(self, context: PdfParseContext) -> None:
         ParseParagraphs().handle(context)
 
     def parse_sections(self, context: PdfParseContext) -> None:
         ParseSections().handle(context)
+
+    def parse_links(self, context: PdfParseContext) -> None:
+        ParseLinks().handle(context)
+
+    def parse_form_fields(self, context: PdfParseContext) -> None:
+        ParseFormFields().handle(context)
 
     def parse_attachments(self, context: PdfParseContext) -> None:
         ParseAttachments(self.parse_nested).handle(context)
@@ -82,6 +91,7 @@ class PdfEvidenceInputParser(EvidenceInputParser):
             size_bytes=len(context.data), page_count=len(context.layout.pages), text_layer=bool(context.with_text),
             scanned_pages=sorted(context.scanned), metadata=context.metadata, outline=context.outline,
             sections_from=context.sections_from, pages=pages, repeated_lines=context.repeated_lines,
-            repeated_images=context.repeated_images, sections=context.sections, attachments=context.attachments,
+            repeated_images=context.repeated_images, sections=context.sections, links=context.links,
+            form_fields=context.form_fields, attachments=context.attachments,
             warnings=context.warnings)
         return ParsedEvidence(document=document, assets=context.assets)

@@ -72,7 +72,23 @@ class ImageBlockData(_Data):
     scan: bool = False                       # the picture of a scanned page
 
 
-BlockData = Annotated[Union[ParagraphBlockData, HeadingBlockData, TableBlockData, ImageBlockData],
+class ListItemData(_Data):
+    marker: str                              # as in the file: "•", "-", "1.", "a)", ...
+    text: str                                # the item without its marker; wrapped lines joined with a space
+    level: int = 1                           # 2 and more for items indented under others
+
+
+class ListBlockData(_Data):
+    """A bulleted or numbered list (at least two items)."""
+    id: str
+    type: Literal["list"] = "list"
+    page: int
+    ordered: bool                            # numbers or letters; False for bullets
+    items: List[ListItemData]
+    bbox: Box
+
+
+BlockData = Annotated[Union[ParagraphBlockData, HeadingBlockData, TableBlockData, ImageBlockData, ListBlockData],
                       Field(discriminator="type")]
 
 
@@ -85,6 +101,27 @@ class SectionData(_Data):
     source: str                              # bookmark | heading | page | start
     pages: List[int]                         # [first, last]
     blocks: List[BlockData]
+
+
+class LinkData(_Data):
+    """A web link in the file: where it goes, and the text it sits on."""
+    uri: str
+    page: int
+    text: str                                # the words under the link ("" when it is on a picture or empty space)
+    bbox: Box
+    section: Optional[str]                   # key of the section it is in
+    block: Optional[str]                     # id of the block it is in, when it is inside one
+
+
+class FormFieldData(_Data):
+    """A fillable field of the PDF's form and what was filled in."""
+    name: str                                # full field name, parts joined with "."
+    type: str                                # text | checkbox | radio | choice | signature | button
+    value: Optional[str]                     # the text or choice; the state of a box ("Yes", "Off")
+    checked: Optional[bool]                  # check boxes and radio buttons only
+    page: Optional[int]
+    bbox: Optional[Box]
+    section: Optional[str]
 
 
 class OutlineEntryData(_Data):
@@ -148,6 +185,8 @@ class StructuredDocumentData(_Data):
     repeated_lines: List[RepeatedLineData]
     repeated_images: List[RepeatedImageData]
     sections: Dict[str, SectionData]
+    links: List[LinkData] = Field(default_factory=list)
+    form_fields: List[FormFieldData] = Field(default_factory=list)
     attachments: List[AttachmentData]
     warnings: List[str]
 

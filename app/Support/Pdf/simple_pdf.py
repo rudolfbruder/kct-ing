@@ -92,6 +92,7 @@ class SimplePdf:
         self._images: Dict[str, bytes] = {}      # name -> the image object's dictionary + stream
         self._bookmarks: List[tuple] = []         # (title, level, page index, y)
         self._files: List[tuple] = []             # (name, data, description)
+        self._annots: Dict[int, List[tuple]] = {}  # page index -> [("link", rect, uri) | ("field", rect, ...)]
 
     # --- drawing ---------------------------------------------------------------------------
 
@@ -127,6 +128,22 @@ class SimplePdf:
     def attach(self, name: str, data: bytes, description: str = "") -> None:
         """Embed a file in the PDF (the paperclip list of a PDF reader)."""
         self._files.append((name, data, description))
+
+    def link(self, x: float, y: float, w: float, h: float, uri: str) -> None:
+        """A clickable web link over the box (x, y is the lower-left corner) on the current page."""
+        _ = self._page
+        self._annots.setdefault(len(self.pages) - 1, []).append(("link", (x, y, x + w, y + h), uri))
+
+    def text_field(self, name: str, x: float, y: float, w: float, h: float, value: str = "") -> None:
+        """A fillable text field (AcroForm) with a value. The value is not drawn: draw it with text()."""
+        _ = self._page
+        self._annots.setdefault(len(self.pages) - 1, []).append(("field", (x, y, x + w, y + h), "Tx", name, value))
+
+    def checkbox(self, name: str, x: float, y: float, size: float = 10, checked: bool = False) -> None:
+        """A check box (AcroForm), ticked or not."""
+        _ = self._page
+        self._annots.setdefault(len(self.pages) - 1, []).append(
+            ("field", (x, y, x + size, y + size), "Btn", name, checked))
 
     # --- pictures ---------------------------------------------------------------------------
 
@@ -235,11 +252,18 @@ class SimplePdf:
         images = b" ".join(b"/%s %d 0 R" % (name.encode(), add(obj)) for name, obj in self._images.items())
         resources = b"<< /Font << %s >> /XObject << %s >> >>" % (fonts, images)
         kids = []
-        for content in self.pages:
+        fields: List[int] = []
+        for index, content in enumerate(self.pages):
             stream = zlib.compress(bytes(content), 6)
             content_id = add(b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(stream) + stream + b"\nendstream")
-            kids.append(add(b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %.2f %.2f] /Resources %s /Contents %d 0 R >>"
-                            % (pages_id, self.width, self.height, resources, content_id)))
+            page_id = add(b"")
+            annots = [add(self._annotation(item, page_id)) for item in self._annots.get(index, [])]
+            fields += [number for number, item in zip(annots, self._annots.get(index, [])) if item[0] == "field"]
+            listed = b" /Annots [%s]" % b" ".join(b"%d 0 R" % a for a in annots) if annots else b""
+            objects[page_id - 1] = (b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %.2f %.2f] /Resources %s "
+                                    b"/Contents %d 0 R%s >>" % (pages_id, self.width, self.height, resources,
+                                                                content_id, listed))
+            kids.append(page_id)
         objects[pages_id - 1] = b"<< /Type /Pages /Kids [%s] /Count %d >>" % (
             b" ".join(b"%d 0 R" % k for k in kids), len(kids))
         extra = b""
@@ -256,6 +280,8 @@ class SimplePdf:
                     b"<< /Type /Filespec /F %s /UF %s /Desc (%s) /EF << /F %d 0 R >> >>"
                     % (title, title, _escape(to_winansi(description)), stream)))
             extra += b" /Names << /EmbeddedFiles << /Names [%s] >> >>" % b" ".join(sorted(specs))
+        if fields:
+            extra += b" /AcroForm << /Fields [%s] >>" % b" ".join(b"%d 0 R" % f for f in fields)
         objects[catalog - 1] = b"<< /Type /Catalog /Pages %d 0 R%s >>" % (pages_id, extra)
         info = add(b"<< /Title (" + _escape(to_winansi(self.title)) + b") /Producer (KCT builtin) >>")
 
@@ -273,6 +299,20 @@ class SimplePdf:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(bytes(out))
         return path
+
+    @staticmethod
+    def _annotation(item: tuple, page_id: int) -> bytes:
+        rect = b"[%.2f %.2f %.2f %.2f]" % item[1]
+        if item[0] == "link":
+            return (b"<< /Type /Annot /Subtype /Link /Rect %s /Border [0 0 0] /A << /S /URI /URI (%s) >> >>"
+                    % (rect, _escape(item[2].encode("ascii", "replace"))))
+        _, _, kind, name, value = item
+        common = b"/Type /Annot /Subtype /Widget /F 4 /P %d 0 R /Rect %s /T (%s)" % (
+            page_id, rect, _escape(to_winansi(name)))
+        if kind == "Btn":
+            state = b"/Yes" if value else b"/Off"
+            return b"<< %s /FT /Btn /V %s /AS %s >>" % (common, state, state)
+        return b"<< %s /FT /Tx /V (%s) >>" % (common, _escape(to_winansi(value)))
 
     def _outline(self, add, objects: List[bytes], kids: List[int]) -> int:
         """The bookmark tree; returns the object number of the outline root."""

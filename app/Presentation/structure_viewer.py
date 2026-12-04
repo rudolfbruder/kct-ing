@@ -45,10 +45,13 @@ STYLE = """
 .kct-tree .t-table { background: #DBEAFE; color: #1E3A8A; } .kct-tree .t-paragraph { background: #F3F4F6; color: #374151; }
 .kct-tree .t-image { background: #FCE7F3; color: #9D174D; } .kct-tree .t-heading { background: #FEF3C7; color: #92400E; }
 .kct-tree .t-section { background: #FFEDD5; color: #9A3412; }
+.kct-tree .t-list { background: #DCFCE7; color: #166534; } .kct-tree .t-link { background: #E0E7FF; color: #3730A3; }
+.kct-tree .t-field { background: #F3E8FF; color: #6B21A8; }
 .kct-tree table.grid { border-collapse: collapse; margin: 4px 0 6px 26px; font-size: 12px;
   font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
 .kct-tree table.grid td, .kct-tree table.grid th { border: 1px solid #D1D5DB; padding: 2px 8px; vertical-align: top; text-align: left; }
 .kct-tree table.grid th { background: #F9FAFB; }
+.kct-tree .items { margin: 4px 0 6px 40px; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
 .kct-tree img { margin: 4px 0 6px 26px; max-width: 320px; border: 1px solid #E5E7EB; }
 .kct-sum { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; border: 1px solid #E5E7EB;
   border-radius: 12px; padding: 12px 16px; margin-bottom: 10px; }
@@ -91,6 +94,11 @@ def _hint(value) -> str:
         if kind in ("paragraph", "heading"):
             return (f"<span class='tag t-{kind}'>{kind}</span><span class='hint'>p{value.get('page')} · "
                     f"{escape(_short(value.get('text', '')))}</span>")
+        if kind == "list":
+            items = value.get("items") or []
+            first = items[0].get("text", "") if items else ""
+            return (f"<span class='tag t-list'>{'numbered list' if value.get('ordered') else 'list'}</span>"
+                    f"<span class='hint'>p{value.get('page')} · {len(items)} items · {escape(_short(first, 60))}</span>")
         if kind == "image":
             note = "scan" if value.get("scan") else (value.get("file") or "not saved")
             return f"<span class='tag t-image'>image</span><span class='hint'>p{value.get('page')} · {escape(str(note))}</span>"
@@ -98,6 +106,13 @@ def _hint(value) -> str:
             pages = value.get("pages") or ["?", "?"]
             return (f"<span class='tag t-section'>section</span><span class='hint'>{escape(_short(value['title'], 60))} · "
                     f"pages {pages[0]}-{pages[-1]} · {len(value['blocks'])} blocks</span>")
+        if "uri" in value:
+            return (f"<span class='tag t-link'>link</span><span class='hint'>p{value.get('page')} · "
+                    f"{escape(_short(value.get('text') or '', 30))} → {escape(_short(value['uri'], 60))}</span>")
+        if "name" in value and "checked" in value:
+            shown = ("☑" if value.get("checked") else "☐") if value.get("checked") is not None else value.get("value")
+            return (f"<span class='tag t-field'>{escape(str(value.get('type')))}</span><span class='hint'>"
+                    f"{escape(str(value['name']))} = {escape(_short(str(shown), 60))}</span>")
         if "name" in value and "status" in value:
             return f"<span class='hint'>{escape(str(value['name']))} · {escape(str(value['status']))}</span>"
         return f"<span class='hint'>{{{len(value)} keys}}</span>"
@@ -137,6 +152,11 @@ def _node(key: Optional[str], value, depth: int, base: Optional[Path], open_keys
         extra = _grid(value)
     elif isinstance(value, dict) and value.get("type") == "image":
         extra = _picture(value, base)
+    elif isinstance(value, dict) and value.get("type") == "list":
+        tag = "ol" if value.get("ordered") else "ul"
+        extra = (f"<{tag} class='items'>" + "".join(
+            f"<li style='margin-left:{(i.get('level', 1) - 1) * 16}px'>{escape(str(i.get('text', '')))}</li>"
+            for i in value.get("items") or []) + f"</{tag}>")
     items = value.items() if isinstance(value, dict) else ((None, v) for v in value)
     inner = "".join(_node(k, v, depth + 1, base, open_keys) for k, v in items)
     bracket = "{" if isinstance(value, dict) else "["
@@ -155,6 +175,8 @@ def summary_html(document: dict) -> str:
     count = lambda kind: sum(1 for b in blocks if b.get("type") == kind)   # noqa: E731
     chips = [f"{document.get('page_count')} pages", f"{len(sections)} sections (from {document.get('sections_from')})",
              f"{count('table')} tables", f"{count('paragraph')} paragraphs", f"{count('image')} pictures",
+             f"{count('list')} lists", f"{len(document.get('links') or [])} links",
+             f"{len(document.get('form_fields') or [])} form fields",
              f"{len(document.get('attachments') or [])} attachments",
              f"text layer: {'yes' if document.get('text_layer') else 'no'}"]
     if document.get("scanned_pages"):

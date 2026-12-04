@@ -10,7 +10,9 @@ machine):
              a cell whose text wraps over two lines
     page 2   the ruled table continues, with its header row repeated; then a system export
              as a table WITHOUT borders (columns by spacing only) whose comment column wraps
-    page 3   a sign-off form (label and value pairs) and a screenshot
+    page 3   a sign-off form (label and value pairs) that is also a fillable PDF form (fields
+             with values and a ticked check box), a bulleted list with a wrapped item, a
+             numbered list, a web link to a ticket, and a screenshot
     page 4   a scanned page: only a picture, no text
     files    an approval PDF and a text note embedded in the PDF (paperclip list)
 With bookmarks=True (default) the PDF has a bookmark per heading; without, the parser must
@@ -54,6 +56,17 @@ EXPORT_COLUMNS = [LEFT, 156, 246, 316]
 
 SIGN_OFF = [("Control", "KC-0472 Quarterly user access review"), ("Reviewer", "M. Smith"),
             ("Review date", "2026-10-03"), ("Result", "Effective, 2 findings resolved")]
+# form fields over the sign-off values: (field name, label in SIGN_OFF)
+FORM_FIELDS = [("reviewer", "Reviewer"), ("review_date", "Review date")]
+APPROVED_BOX = "approved"           # a ticked check box next to the result
+
+CHECKS = ["Every manager confirmed the accounts of their team in the workflow tool.",
+          "Leavers were checked against the HR leaver list of Q3 2026; one account (jdoe) was still active "
+          "and its access was removed.",
+          "Exceptions were approved by the CISO office."]
+ACTIONS = ["Remove the access of jdoe.", "Reduce the role of cnaa to Operator."]
+TICKET = "SD-104471"
+TICKET_URL = "https://servicedesk.example.com/ticket/SD-104471"
 
 
 def _wrap(text: str, width: float, size: float, font: str = "regular") -> List[str]:
@@ -132,6 +145,17 @@ class StructuredPdfFactory:
             y -= step * len(comment)
         return y - 14
 
+    @staticmethod
+    def _list(pdf: SimplePdf, y: float, markers: List[str], items: List[str], size: float = 10) -> float:
+        """A list: the marker indented a little, the text (and its wrapped lines) further right."""
+        text_x = LEFT + 20
+        for marker, item in zip(markers, items):
+            pdf.text(LEFT + 6, y, marker, size=size)
+            for line in _wrap(item, pdf.width - LEFT - text_x, size):
+                pdf.text(text_x, y, line, size=size)
+                y -= size * 1.35
+        return y - 8
+
     # --- the document -----------------------------------------------------------------------
 
     def make(self) -> bytes:
@@ -164,11 +188,25 @@ class StructuredPdfFactory:
         pdf.new_page()
         self._furniture(pdf, 3, logo)
         y = self._heading(pdf, top, "4. Sign-off", level=2)
+        fields = {label: name for name, label in FORM_FIELDS}
         for label, value in SIGN_OFF:
             pdf.text(LEFT, y, label, font="bold", size=10)
             pdf.text(LEFT + 120, y, value, size=10)
+            if label in fields:
+                pdf.text_field(fields[label], LEFT + 118, y - 3, 200, 14, value)
+            if label == "Result":
+                pdf.checkbox(APPROVED_BOX, LEFT + 330, y - 1, 10, checked=True)
             y -= 16
         y -= 10
+        y = self._paragraph(pdf, y, "Checks done before the sign-off:")
+        y = self._list(pdf, y, ["•"] * len(CHECKS), CHECKS)
+        y = self._paragraph(pdf, y, "Actions taken:")
+        y = self._list(pdf, y, [f"{n}." for n in range(1, len(ACTIONS) + 1)], ACTIONS)
+        label = "Leaver ticket: "
+        pdf.text(LEFT, y, label + TICKET, size=10)
+        x = LEFT + text_width(label, "regular", 10)
+        pdf.link(x, y - 3, text_width(TICKET, "regular", 10), 13, TICKET_URL)
+        y -= 26
         pdf.text(LEFT, y, "Screenshot of the review task in the workflow tool:", size=10)
         if screenshot is not None:
             pdf.image(screenshot, LEFT, y - 230, 480, 220)

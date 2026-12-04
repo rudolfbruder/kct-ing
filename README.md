@@ -650,9 +650,14 @@ What it finds:
 
 - **Sections**: from the PDF's bookmarks; without bookmarks from headings (bigger or bold
   short lines); without headings one section per page. Each section has its blocks:
-  paragraphs, headings, tables and pictures, each with its page and box.
+  paragraphs, headings, tables, lists and pictures, each with its page and box.
 - **Tables**: with drawn borders (a grid) or columns by spacing only (system exports). Wrapped
   cells are joined; a table that goes on over several pages becomes one table.
+- **Lists**: bulleted and numbered (`•`, `-`, `1.`, `a)`, ...), one item per entry even when
+  it wraps over lines; indented items get a deeper `level`.
+- **Web links** (`links`): where each goes, the words it sits on, its section and block.
+- **Form fields** (`form_fields`): a PDF form's fields (text, check boxes, choices,
+  signatures) and what was filled in, even when the value is not drawn as text.
 - **Running headers, footers and logos** are listed once (`repeated_lines`,
   `repeated_images`), not in every section.
 - **Scanned pages** have no text (no OCR), only their picture, and a warning.
@@ -667,7 +672,8 @@ parse any PDF, `StructureApp` in `app/Presentation/structure_viewer.py`). Over H
 How the parser is built: `EvidenceInputParser`
 (`app/Domain/Evidence/Contracts/evidence_input_parser.py`) has one `parse()` that runs the
 `parse_*` methods in a fixed order (metadata, repeated content, images, tables, headings,
-paragraphs, sections, attachments); a step only sees what the steps before it left.
+lists, paragraphs, sections, links, form fields, attachments); a step only sees what the
+steps before it left.
 `PdfEvidenceInputParser` (`app/Domain/Evidence/Parsers/Pdf/`) implements each with one class
 from `Steps/`, with table finding in `Tables/` and shared state in `pdf_parse_context.py`.
 

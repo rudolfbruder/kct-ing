@@ -79,6 +79,89 @@
       "title": "AttachmentData",
       "type": "object"
     },
+    "FormFieldData": {
+      "additionalProperties": false,
+      "description": "A fillable field of the PDF's form and what was filled in.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checked"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Page"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bbox"
+        },
+        "section": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Section"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "value",
+        "checked",
+        "page",
+        "bbox",
+        "section"
+      ],
+      "title": "FormFieldData",
+      "type": "object"
+    },
     "HeadingBlockData": {
       "additionalProperties": false,
       "description": "A heading inside a section (when sections come from bookmarks and it has no bookmark).",
@@ -207,6 +290,134 @@
         "bbox"
       ],
       "title": "ImageBlockData",
+      "type": "object"
+    },
+    "LinkData": {
+      "additionalProperties": false,
+      "description": "A web link in the file: where it goes, and the text it sits on.",
+      "properties": {
+        "uri": {
+          "title": "Uri",
+          "type": "string"
+        },
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "bbox": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Bbox",
+          "type": "array"
+        },
+        "section": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Section"
+        },
+        "block": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Block"
+        }
+      },
+      "required": [
+        "uri",
+        "page",
+        "text",
+        "bbox",
+        "section",
+        "block"
+      ],
+      "title": "LinkData",
+      "type": "object"
+    },
+    "ListBlockData": {
+      "additionalProperties": false,
+      "description": "A bulleted or numbered list (at least two items).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "list",
+          "default": "list",
+          "title": "Type",
+          "type": "string"
+        },
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "ordered": {
+          "title": "Ordered",
+          "type": "boolean"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ListItemData"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "bbox": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Bbox",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "page",
+        "ordered",
+        "items",
+        "bbox"
+      ],
+      "title": "ListBlockData",
+      "type": "object"
+    },
+    "ListItemData": {
+      "additionalProperties": false,
+      "properties": {
+        "marker": {
+          "title": "Marker",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "level": {
+          "default": 1,
+          "title": "Level",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "marker",
+        "text"
+      ],
+      "title": "ListItemData",
       "type": "object"
     },
     "OutlineEntryData": {
@@ -458,6 +669,7 @@
               "mapping": {
                 "heading": "#/$defs/HeadingBlockData",
                 "image": "#/$defs/ImageBlockData",
+                "list": "#/$defs/ListBlockData",
                 "paragraph": "#/$defs/ParagraphBlockData",
                 "table": "#/$defs/TableBlockData"
               },
@@ -475,6 +687,9 @@
               },
               {
                 "$ref": "#/$defs/ImageBlockData"
+              },
+              {
+                "$ref": "#/$defs/ListBlockData"
               }
             ]
           },
@@ -581,6 +796,20 @@
           },
           "title": "Sections",
           "type": "object"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/LinkData"
+          },
+          "title": "Links",
+          "type": "array"
+        },
+        "form_fields": {
+          "items": {
+            "$ref": "#/$defs/FormFieldData"
+          },
+          "title": "Form Fields",
+          "type": "array"
         },
         "attachments": {
           "items": {

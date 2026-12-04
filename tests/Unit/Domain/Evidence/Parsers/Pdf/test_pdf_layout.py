@@ -44,6 +44,19 @@ class LayoutTest(unittest.TestCase):
         self.assertTrue(page.rules[0].horizontal)
         self.assertAlmostEqual(page.rules[0].top, 300, delta=0.2)
 
+    def test_links_and_form_fields(self) -> None:
+        pdf = SimplePdf()
+        pdf.new_page()
+        pdf.link(100, pdf.height - 110, 80, 12, "https://example.com/a")
+        pdf.text_field("reviewer", 100, pdf.height - 210, 150, 14, "M. Smith")
+        pdf.checkbox("approved", 100, pdf.height - 310, 10, checked=False)
+        layout = read_layout(save_bytes(pdf))
+        [link] = layout.pages[0].links
+        self.assertEqual((link.uri, link.x0, link.top, link.x1, link.bottom), ("https://example.com/a", 100.0, 98.0, 180.0, 110.0))
+        self.assertEqual([(f.name, f.kind, f.value, f.checked, f.page) for f in layout.form_fields],
+                         [("reviewer", "text", "M. Smith", None, 1), ("approved", "checkbox", "Off", False, 1)])
+        self.assertEqual(layout.form_fields[0].box, (100.0, 196.0, 250.0, 210.0))
+
     def test_bookmarks_and_embedded_files(self) -> None:
         pdf = SimplePdf()
         pdf.new_page()

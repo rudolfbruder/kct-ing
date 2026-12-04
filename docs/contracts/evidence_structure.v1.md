@@ -31,6 +31,8 @@ corner of the page: `[x0, top, x1, bottom]`. Pages are numbered from 1.
 | `repeated_lines` | object[] | Running headers and footers, left out of the sections: `text` (of the first page), `variants` (how many different texts, e.g. "Page 1 of 4", "Page 2 of 4"), `position` (`top`/`bottom`), `pages` |
 | `repeated_images` | object[] | Pictures on most pages (logos), left out of the sections: picture keys (below) and `pages` |
 | `sections` | object | The content: one key per section, in reading order (below) |
+| `links` | object[] | Web links (below) |
+| `form_fields` | object[] | Fields of a fillable PDF form (below) |
 | `attachments` | object[] | Files embedded in the PDF (below) |
 | `warnings` | string[] | What a reader should know, e.g. a scanned page or a picture that could not be saved |
 
@@ -60,11 +62,38 @@ same file), `type`, `page` (where it starts) and `bbox`.
 | `paragraph` | `text`: the lines of the file, joined with `\n` |
 | `heading` | `text`, `level`: a heading inside a section (only when sections come from bookmarks and the heading has no bookmark) |
 | `table` | `header` (string[] or null when the first row is not a header), `rows` (string[][]), `columns`, `pages` (all pages the table is on), `detected_by` (`ruled_grid`: drawn borders; `aligned_columns`: columns by spacing only), `column_edges` (x of each column border, on the first page) |
+| `list` | `ordered` (true for numbers or letters, false for bullets), `items`: `marker` (as in the file: `•`, `1.`, `a)`), `text` (without the marker; a wrapped item joined with a space), `level` (1, or more when indented). A list has at least two items |
 | `image` | `file` (null when the format cannot be saved), `format` (`png`, `jpg`, `jp2`; null without a file), `width_px`, `height_px` (null without a file), `scan` (true for the picture of a scanned page) |
 
 Table cells hold the exact text of the file; text over several lines in one cell is joined
 with a space. A table that continues on the next page with the same columns is one block;
 the header row repeated on the new page is not in `rows`.
+
+## Links
+
+Web links of the file (links to another page of the same file are left out), in page order.
+
+| Key | Type | What |
+|---|---|---|
+| `uri` | string | Where the link goes |
+| `page`, `bbox` | int, number[4] | Where it is |
+| `text` | string | The words under the link; `""` when it is on a picture or empty space |
+| `section` | string or null | Key of the section it is in |
+| `block` | string or null | Id of the block it is in (`p3.b6`) |
+
+## Form fields
+
+The fields of a fillable PDF form (AcroForm), in the order of the form. Their values are
+read from the form, so they are found even when they are not drawn as text.
+
+| Key | Type | What |
+|---|---|---|
+| `name` | string | Full field name, parts joined with `.` |
+| `type` | string | `text`, `checkbox`, `radio`, `choice`, `signature` or `button` |
+| `value` | string or null | The text or choice (several joined with `; `); for boxes the state (`Yes`, `Off`, ...); `signed` for a signed signature field |
+| `checked` | bool or null | Check boxes and radio buttons only |
+| `page`, `bbox` | int, number[4], or null | Where the field is |
+| `section` | string or null | Key of the section it is in |
 
 ## Attachments
 

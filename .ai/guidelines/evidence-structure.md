@@ -43,10 +43,14 @@ parser and runs these methods in this order on one shared context:
 | 3 | `parse_images` | `ParseImages` | pictures saved as files, logos listed once, scanned pages found |
 | 4 | `parse_tables` | `ParseTables` (+ `Tables/ruled_grid.py`, `Tables/aligned_columns.py`, `Tables/table_rules.py`) | tables take their text first; tables over pages joined |
 | 5 | `parse_headings` | `ParseHeadings` | lines that are headings, with a level |
-| 6 | `parse_paragraphs` | `ParseParagraphs` | the remaining lines joined into paragraphs |
-| 7 | `parse_sections` | `ParseSections` | blocks grouped into sections (bookmarks, else headings, else pages); block ids |
-| 8 | `parse_attachments` | `ParseAttachments` | embedded files saved; PDFs parsed the same way, nested |
+| 6 | `parse_lists` | `ParseLists` | bulleted and numbered lists (two items or more), wrapped items joined, levels by indent |
+| 7 | `parse_paragraphs` | `ParseParagraphs` | the remaining lines joined into paragraphs |
+| 8 | `parse_sections` | `ParseSections` | blocks grouped into sections (bookmarks, else headings, else pages); block ids; section starts for `section_at()` |
+| 9 | `parse_links` | `ParseLinks` | web links (URI annotations) with their words, section and block |
+| 10 | `parse_form_fields` | `ParseFormFields` | AcroForm fields: name, type, value, checked, page, section |
+| 11 | `parse_attachments` | `ParseAttachments` | embedded files saved; PDFs parsed the same way, nested |
 
+`parse()` calls `start()`, then `run()` (the steps above), which ends with `finish()`.
 `start()` reads the file into the context (`PdfParseContext` in `pdf_parse_context.py`:
 lines, blocks, assets, warnings, ...); `finish()` builds `ParsedEvidence(document, assets)`.
 The order matters: a step only sees what earlier steps left (tables claim their words before
@@ -54,7 +58,9 @@ headings and paragraphs see the lines).
 
 Below the steps, `pdf_layout.py` plays each page's drawing commands: every letter with
 position, size and font (bold from the font name or weight), straight lines and thin filled
-boxes (table borders), pictures with their box; bookmarks, embedded files, Info. Positions
+boxes (table borders), pictures with their box; and reads web links, form fields, bookmarks,
+embedded files and Info. The fakes are written with `simple_pdf.py` (`link()`,
+`text_field()`, `checkbox()`, `bookmark()`, `attach()`). Positions
 are from the top-left corner. `pdf_images.py` saves pictures: JPEG and JPEG 2000 as they
 are, 8-bit gray/RGB/palette and 1-bit as PNG (zlib only).
 
@@ -92,12 +98,15 @@ Change them only with a test that shows why:
   characters, not ending in `:` `.` `,`); three bold lines in a row are a bold paragraph;
 - repeated lines: top 7% or bottom 7% of the page, with space around them, at the same place
   on at least 3 pages and half of all pages;
-- a scanned page: no text (other than repeated lines) and a picture over half the page.
+- a scanned page: no text (other than repeated lines) and a picture over half the page;
+- a list item starts with a bullet (`• ● ▪ ◦ · ‣ ∙ - – *`) or a number/letter with `.` or `)`;
+  a list needs two items; an item 8 points further right is one level deeper; a line without
+  a marker that starts at the item's text continues the item.
 
 ## Changing the JSON
 
-- The fake evidence is `StructuredPdfFactory`; the tests compare the tables with its
-  `GRID_ROWS`, `EXPORT_ROWS` and `SIGN_OFF`. Add a structure to the factory and a test for it
+- The fake evidence is `StructuredPdfFactory`; the tests compare with its `GRID_ROWS`,
+  `EXPORT_ROWS`, `SIGN_OFF`, `CHECKS`, `ACTIONS`, `TICKET_URL` and `FORM_FIELDS`. Add a structure to the factory and a test for it
   together.
 - Adding a JSON key keeps version 1: add it to the DTO, regenerate the `.json` schema, describe
   it in the `.md`. Renaming or removing a key, or changing what a value means, is version 2.

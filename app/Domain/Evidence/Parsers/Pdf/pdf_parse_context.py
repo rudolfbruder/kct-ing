@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Set
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
-from app.Domain.Evidence.Data.structured_document import (AttachmentData, OutlineEntryData, PageData,
-                                                          RepeatedImageData, RepeatedLineData, SectionData)
+from app.Domain.Evidence.Data.structured_document import (AttachmentData, FormFieldData, LinkData, OutlineEntryData,
+                                                          PageData, RepeatedImageData, RepeatedLineData, SectionData)
 from app.Domain.Evidence.Parsers.Pdf.pdf_layout import DocumentLayout, Word, r1
 
 
@@ -117,8 +117,20 @@ class PdfParseContext:
     repeated_images: List[RepeatedImageData] = field(default_factory=list)
     sections: Dict[str, SectionData] = field(default_factory=dict)
     sections_from: str = "pages"
+    section_starts: List[Tuple[int, float, str]] = field(default_factory=list)   # (page, top, key), reading order
+    links: List[LinkData] = field(default_factory=list)
+    form_fields: List[FormFieldData] = field(default_factory=list)
     attachments: List[AttachmentData] = field(default_factory=list)
     body_size: float = 10.0
+
+    def section_at(self, page: int, top: float) -> Optional[str]:
+        """Key of the section that holds this place: the last one that starts on or before it
+        (the same rule ParseSections uses for blocks); "front_matter" or None before the first."""
+        found = "front_matter" if "front_matter" in self.sections else None
+        for start_page, start_top, key in self.section_starts:
+            if (start_page, start_top) <= (page, top + 0.5):
+                found = key
+        return found
 
     def content_lines(self, page: Optional[int] = None) -> List[Line]:
         """Lines that are not repeated headers or footers (of one page, or of all pages)."""

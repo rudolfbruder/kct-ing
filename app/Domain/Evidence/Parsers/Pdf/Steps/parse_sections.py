@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional, Tuple
 
-from app.Domain.Evidence.Data.structured_document import (HeadingBlockData, ImageBlockData, ParagraphBlockData,
-                                                          SectionData, TableBlockData)
+from app.Domain.Evidence.Data.structured_document import (HeadingBlockData, ImageBlockData, ListBlockData,
+                                                          ParagraphBlockData, SectionData, TableBlockData)
 from app.Domain.Evidence.Parsers.Pdf.pdf_layout import Bookmark
 from app.Domain.Evidence.Parsers.Pdf.pdf_parse_context import Block, PdfParseContext, plain
 from app.Domain.Evidence.Parsers.Pdf.Tables.table_rules import has_header
@@ -26,15 +26,15 @@ class ParseSections:
         marks = [b for b in context.layout.outline if b.page is not None and b.title]
         if marks:
             content, heads = self._from_bookmarks(blocks, marks)
-            context.sections, context.sections_from = self._build(content, heads), "bookmarks"
+            context.sections, context.sections_from = self._build(content, heads, context), "bookmarks"
         elif any(b.kind == "heading" for b in blocks):
             heads = [(b.page, b.top, b.title, b.level, "heading") for b in blocks if b.kind == "heading"]
             content = [b for b in blocks if b.kind != "heading"]
-            context.sections, context.sections_from = self._build(content, heads), "headings"
+            context.sections, context.sections_from = self._build(content, heads, context), "headings"
         else:
             count = len(context.layout.pages)
             heads = [(n, 0.0, f"Page {n}", 1, "page") for n in range(1, count + 1)]
-            context.sections = self._build(blocks, heads, keys=[f"page_{n}" for n in range(1, count + 1)])
+            context.sections = self._build(blocks, heads, context, keys=[f"page_{n}" for n in range(1, count + 1)])
             context.sections_from = "pages"
 
     @staticmethod
@@ -57,7 +57,8 @@ class ParseSections:
         heads = [(starts[i][0], starts[i][1], starts[i][2].title, starts[i][2].level, "bookmark") for i in order]
         return content, heads
 
-    def _build(self, content: List[Block], heads: List[Head], keys: Optional[List[str]] = None) -> Dict[str, SectionData]:
+    def _build(self, content: List[Block], heads: List[Head], context: PdfParseContext,
+               keys: Optional[List[str]] = None) -> Dict[str, SectionData]:
         groups: List[List[Block]] = [[] for _ in heads]
         front: List[Block] = []
         for block in content:
@@ -81,6 +82,7 @@ class ParseSections:
                 stack.pop()
             parent = stack[-1][1] if stack else None
             sections[key] = self._section(title, level, parent, source, page, groups[i], counters)
+            context.section_starts.append((page, top, key))
             stack.append((level, key))
         return sections
 
@@ -96,6 +98,8 @@ class ParseSections:
                 items.append(HeadingBlockData(**common, text=block.title, level=block.level, bbox=block.data["bbox"]))
             elif block.kind == "paragraph":
                 items.append(ParagraphBlockData(**common, text=block.data["text"], bbox=block.data["bbox"]))
+            elif block.kind == "list":
+                items.append(ListBlockData(**common, **block.data))
             elif block.kind == "table":
                 rows = block.data["rows"]
                 header = rows[0] if has_header(block.data) else None

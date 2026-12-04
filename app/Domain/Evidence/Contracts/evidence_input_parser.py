@@ -10,9 +10,12 @@ Word, Excel, email) implements each method, usually by calling one step class:
     3. parse_images             pictures (saved as files) and scanned pages
     4. parse_tables             tables (claim their text first, so it is not read twice)
     5. parse_headings           what is left: headings ...
-    6. parse_paragraphs         ... and paragraphs
-    7. parse_sections           blocks grouped into sections, keyed by their title
-    8. parse_attachments        files inside the file, parsed the same way when possible
+    6. parse_lists              ... bulleted and numbered lists ...
+    7. parse_paragraphs         ... and paragraphs
+    8. parse_sections           blocks grouped into sections, keyed by their title
+    9. parse_links              web links, with their text and the block they are in
+   10. parse_form_fields        fillable form fields and what was filled in
+   11. parse_attachments        files inside the file, parsed the same way when possible
 
 The order matters: a step only sees what the steps before it left.
 """
@@ -32,14 +35,20 @@ class EvidenceInputParser(ABC):
         return Path(file_name).suffix.lower() in self.extensions
 
     def parse(self, data: bytes, file_name: str) -> ParsedEvidence:
-        context = self.start(data, Path(file_name).name)
+        return self.run(self.start(data, Path(file_name).name))
+
+    def run(self, context: Any) -> ParsedEvidence:
+        """Every step, in the order above, on a context made by start()."""
         self.parse_metadata(context)
         self.parse_repeated_content(context)
         self.parse_images(context)
         self.parse_tables(context)
         self.parse_headings(context)
+        self.parse_lists(context)
         self.parse_paragraphs(context)
         self.parse_sections(context)
+        self.parse_links(context)
+        self.parse_form_fields(context)
         self.parse_attachments(context)
         return self.finish(context)
 
@@ -63,10 +72,19 @@ class EvidenceInputParser(ABC):
     def parse_headings(self, context: Any) -> None: ...
 
     @abstractmethod
+    def parse_lists(self, context: Any) -> None: ...
+
+    @abstractmethod
     def parse_paragraphs(self, context: Any) -> None: ...
 
     @abstractmethod
     def parse_sections(self, context: Any) -> None: ...
+
+    @abstractmethod
+    def parse_links(self, context: Any) -> None: ...
+
+    @abstractmethod
+    def parse_form_fields(self, context: Any) -> None: ...
 
     @abstractmethod
     def parse_attachments(self, context: Any) -> None: ...

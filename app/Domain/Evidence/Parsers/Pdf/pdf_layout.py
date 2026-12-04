@@ -113,6 +113,16 @@ class ImageUse:
 
 
 @dataclass
+class LinkUse:
+    """A clickable web link: its target and its box on the page."""
+    uri: str
+    x0: float
+    top: float
+    x1: float
+    bottom: float
+
+
+@dataclass
 class PageLayout:
     number: int               # 1, 2, ...
     width: float
@@ -120,6 +130,18 @@ class PageLayout:
     words: List[Word] = field(default_factory=list)
     rules: List[Rule] = field(default_factory=list)
     images: List[ImageUse] = field(default_factory=list)
+    links: List[LinkUse] = field(default_factory=list)
+
+
+@dataclass
+class FormField:
+    """A fillable field of the PDF's form (AcroForm), with what was filled in."""
+    name: str                 # full name, parts joined with "."
+    kind: str                 # text | checkbox | radio | choice | signature | button
+    value: Optional[str]      # the text, the chosen option, or the state of a box ("Yes", "Off")
+    checked: Optional[bool]   # check boxes and radio buttons only
+    page: Optional[int]
+    box: Optional[Tuple[float, float, float, float]]    # x0, top, x1, bottom
 
 
 @dataclass
@@ -145,6 +167,7 @@ class DocumentLayout:
     attachments: List[Attachment]
     info: Dict[str, str]
     reader: PdfReader
+    form_fields: List[FormField] = field(default_factory=list)
 
 
 # --- text strings in the PDF's own dictionaries (titles, bookmarks, file names) -------------
@@ -538,6 +561,7 @@ def read_layout(source) -> DocumentLayout:
         layout.words = _words(inside)
         layout.rules = [Rule(r1(r.x0), r1(r.top), r1(r.x1), r1(r.bottom)) for r in player.rules]
         layout.images = [ImageUse(i.ref, r1(i.x0), r1(i.top), r1(i.x1), r1(i.bottom)) for i in player.images]
+        layout.links = _links(reader, page.dict, (x0, y1))
         pages.append(layout)
     page_index = {p.number: i + 1 for i, p in enumerate(reader.pages) if p.number is not None}
     tops = {i + 1: _box(p.dict, reader)[3] for i, p in enumerate(reader.pages)}
@@ -545,7 +569,8 @@ def read_layout(source) -> DocumentLayout:
                           outline=_outline(reader, page_index, tops),
                           attachments=_attachments(reader, page_index),
                           info=_info(reader),
-                          reader=reader)
+                          reader=reader,
+                          form_fields=_form_fields(reader))
 
 
 def _info(reader: PdfReader) -> Dict[str, str]:
@@ -663,3 +688,102 @@ def _attachments(reader: PdfReader, page_index: Dict[int, int]) -> List[Attachme
                 if item:
                     found.append(item)
     return found
+
+
+# --- links and form fields (annotations) ------------------------------------------------------
+
+def _rect(reader: PdfReader, value, origin: Tuple[float, float]) -> Optional[Tuple[float, float, float, float]]:
+    """A PDF rectangle as (x0, top, x1, bottom) from the top-left corner of the page."""
+    value = reader.resolve(value)
+    if not isinstance(value, list) or len(value) != 4:
+        return None
+    try:
+        a, b, c, d = (float(reader.resolve(v)) for v in value)
+    except (TypeError, ValueError):
+        return None
+    left, top_y = origin
+    x0, x1 = sorted((a, c))
+    y0, y1 = sorted((b, d))
+    return r1(x0 - left), r1(top_y - y1), r1(x1 - left), r1(top_y - y0)
+
+
+def _links(reader: PdfReader, page: dict, origin: Tuple[float, float]) -> List[LinkUse]:
+    """Web links (URI actions) of a page. Links inside the document (to a page) are left out."""
+    found: List[LinkUse] = []
+    for annot in reader.resolve(page.get("Annots")) or []:
+        annot = reader.resolve(annot)
+        if not isinstance(annot, dict) or annot.get("Subtype") != "Link":
+            continue
+        action = reader.resolve(annot.get("A"))
+        if not isinstance(action, dict) or action.get("S") != "URI":
+            continue
+        uri = pdf_string(reader.resolve(action.get("URI"))).strip()
+        box = _rect(reader, annot.get("Rect"), origin)
+        if uri and box:
+            found.append(LinkUse(uri, *box))
+    return found
+
+
+RADIO, PUSHBUTTON = 1 << 15, 1 << 16
+
+
+def _form_fields(reader: PdfReader) -> List[FormField]:
+    """Every field of the PDF's form, in the order of the form, with its value and place."""
+    form = reader.resolve(reader.catalog.get("AcroForm"))
+    if not isinstance(form, dict):
+        return []
+    widget_page: Dict[int, int] = {}            # object number of a widget -> page (1-based)
+    origins: Dict[int, Tuple[float, float]] = {}
+    for index, page in enumerate(reader.pages, start=1):
+        x0, _, _, y1 = _box(page.dict, reader)
+        origins[index] = (x0, y1)
+        for ref in reader.resolve(page.dict.get("Annots")) or []:
+            if isinstance(ref, Ref):
+                widget_page[ref.num] = index
+    found: List[FormField] = []
+
+    def walk(ref, parent_name: str, inherited: dict, depth: int) -> None:
+        node = reader.resolve(ref)
+        if not isinstance(node, dict) or depth > 20:
+            return
+        part = pdf_string(reader.resolve(node.get("T")))
+        name = ".".join(p for p in (parent_name, part) if p)
+        values = dict(inherited)
+        for key in ("FT", "V", "Ff"):
+            if key in node:
+                values[key] = reader.resolve(node.get(key))
+        kids = [k for k in reader.resolve(node.get("Kids")) or []]
+        field_kids = [k for k in kids if isinstance(reader.resolve(k), dict) and "T" in reader.resolve(k)]
+        if field_kids:
+            for kid in field_kids:
+                walk(kid, name, values, depth + 1)
+            return
+        widgets = kids or [ref]                 # a field with its widget merged into it, or its widgets
+        page, box = None, None
+        for widget in widgets:
+            number = widget.num if isinstance(widget, Ref) else None
+            if number in widget_page:
+                page = widget_page[number]
+                box = _rect(reader, reader.resolve(widget).get("Rect"), origins[page])
+                break
+        found.append(_field(name, values, page, box))
+
+    for ref in reader.resolve(form.get("Fields")) or []:
+        walk(ref, "", {}, 0)
+    return found
+
+
+def _field(name: str, values: dict, page: Optional[int], box) -> FormField:
+    kind, raw, flags = values.get("FT"), values.get("V"), int(values.get("Ff") or 0)
+    if kind == "Btn":
+        if flags & PUSHBUTTON:
+            return FormField(name, "button", None, None, page, box)
+        state = str(raw) if raw is not None else "Off"
+        return FormField(name, "radio" if flags & RADIO else "checkbox", state, state != "Off", page, box)
+    if kind == "Sig":
+        return FormField(name, "signature", "signed" if isinstance(raw, dict) else None, None, page, box)
+    if isinstance(raw, list):
+        text = "; ".join(pdf_string(v) for v in raw)
+    else:
+        text = pdf_string(raw) if raw is not None else None
+    return FormField(name, "choice" if kind == "Ch" else "text", text, None, page, box)
