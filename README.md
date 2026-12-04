@@ -44,6 +44,7 @@ says otherwise.
 | 11 | `11_assessment.ipynb` | The assessment: size check, run with progress, verdicts, exceptions, reference problems, the PDF |
 | 12 | `12_import.ipynb` | Import a control from SharePoint: ZIP (kept, sorted per case) or folder; AI picks the control details and the test plan, the rest is evidence |
 | 13 | `13_bench.ipynb` | Bench: a case with the business's desired results, a run of the AI over its evidence, result vs desired per step with checked quotes, all runs; at the end the bench as a clickable app |
+| 14 | `14_evidence_structure.ipynb` | Evidence structure: a PDF as JSON (sections, paragraphs, tables, pictures, attachments) without AI, shown as a tree; at the end an app to parse any PDF |
 | App | `KCT_App.ipynb` (project root) | **The clickable app**: tabs for import, test steps, evidence, assessment, result; no code to type |
 | App | `KCT_App.ipynb` (project root) | **The clickable app**: tabs for import, test steps, evidence, assessment, result; no code to type |
 
@@ -935,6 +936,7 @@ demos and tests, with made-up data for the sample case:
 | `DocxFactory` | `EV-01_..._SAMPLE.docx`: headings, a list, a table, a screenshot |
 | `ExcelFactory(rows=100)` | `EV-03_..._SAMPLE.xlsx`: 4 sheets (one hidden), 20 columns, colored exception rows, comments, hidden parts, formulas, conditional formatting, a pasted screenshot |
 | `PdfFactory(pages=120)` | `EV-05_..._SAMPLE.pdf`: a long ticket log export, every 10th page with a screenshot; for trying out splitting |
+| `StructuredPdfFactory(bookmarks=True)` | `EV-07_..._SAMPLE.pdf`: 4 pages with bookmarks, headings, a ruled table over two pages, a table without borders, a form, a screenshot, a scanned page, a running header and footer, and two embedded files; for the evidence structure parser |
 | `MsgFactory(history=2, images=1, links=True, attachments=True)` | `EV-04_..._SAMPLE.msg`: the newest reply in an evidence thread with `history` earlier emails quoted below it (Outlook From/Sent/To/Subject blocks), `images` inline screenshots spread over the thread (`image001.png`, ...), ServiceNow/portal/SharePoint links, and the Word file, an Excel extract and a forwarded approval email attached |
 
 ```python
@@ -1078,6 +1080,25 @@ splitting and quoting PDFs (instead of pypdf), the `builtin` Word engine for Wor
 `factories/docx_lite.py`, `plain_png()` and `simple_pdf.py` for the fake evidence (instead of
 python-docx, Pillow and reportlab). The assessment's PDF report still needs reportlab. Where the real packages are installed, they are used. `tests/test_without_packages.py`
 checks it all, a whole bench run included.
+
+## Evidence structure: a PDF as JSON
+
+Before the effectiveness check, each PDF evidence file can be turned into structured JSON
+(`services/structure/`, no AI, no package needed): sections (from bookmarks, else headings,
+else pages), and in each section paragraphs, tables (with or without drawn borders, over
+several pages, with wrapped cells), pictures (saved as files) and files embedded in the PDF
+(PDFs among them parsed the same way). The same file always gives the same JSON.
+
+```python
+json_path = kct.structures.extract(Path("EV-07.pdf"))   # <storage>/structure/EV-07/structure.json
+document = kct.structures.load(json_path)
+document["sections"]["2_access_list"]["blocks"][0]["rows"]
+```
+
+The format: `docs/contracts/evidence_structure.v1.md`. To see it: `notebooks/14_evidence_structure.ipynb`
+(a JSON tree you can open and close, and an app to parse any PDF). Limits: only PDF for now;
+scanned pages have no text (no OCR), only their picture; tables are found from the layout,
+so an unusual table can come out with columns split or joined.
 
 ## Bench: reproduce the business's results
 

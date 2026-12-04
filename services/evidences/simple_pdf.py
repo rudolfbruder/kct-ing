@@ -90,6 +90,8 @@ class SimplePdf:
         self.title = title
         self.pages: List[bytearray] = []
         self._images: Dict[str, bytes] = {}      # name -> the image object's dictionary + stream
+        self._bookmarks: List[tuple] = []         # (title, level, page index, y)
+        self._files: List[tuple] = []             # (name, data, description)
 
     # --- drawing ---------------------------------------------------------------------------
 
@@ -116,6 +118,15 @@ class SimplePdf:
 
     def image(self, image: PdfImage, x: float, y: float, w: float, h: float) -> None:
         self._page.extend(b"q %.2f 0 0 %.2f %.2f %.2f cm /%s Do Q\n" % (w, h, x, y, image.name.encode()))
+
+    def bookmark(self, title: str, y: float, level: int = 1) -> None:
+        """A bookmark (outline entry) to the current page at height y; level 1 is the top."""
+        _ = self._page
+        self._bookmarks.append((title, max(1, level), len(self.pages) - 1, y))
+
+    def attach(self, name: str, data: bytes, description: str = "") -> None:
+        """Embed a file in the PDF (the paperclip list of a PDF reader)."""
+        self._files.append((name, data, description))
 
     # --- pictures ---------------------------------------------------------------------------
 
@@ -231,7 +242,21 @@ class SimplePdf:
                             % (pages_id, self.width, self.height, resources, content_id)))
         objects[pages_id - 1] = b"<< /Type /Pages /Kids [%s] /Count %d >>" % (
             b" ".join(b"%d 0 R" % k for k in kids), len(kids))
-        objects[catalog - 1] = b"<< /Type /Catalog /Pages %d 0 R >>" % pages_id
+        extra = b""
+        if self._bookmarks:
+            extra += b" /Outlines %d 0 R /PageMode /UseOutlines" % self._outline(add, objects, kids)
+        if self._files:
+            specs = []
+            for name, data, description in self._files:
+                packed = zlib.compress(data, 6)
+                stream = add(b"<< /Type /EmbeddedFile /Length %d /Filter /FlateDecode /Params << /Size %d >> >>\nstream\n"
+                             % (len(packed), len(data)) + packed + b"\nendstream")
+                title = b"(" + _escape(to_winansi(name)) + b")"
+                specs.append(title + b" %d 0 R" % add(
+                    b"<< /Type /Filespec /F %s /UF %s /Desc (%s) /EF << /F %d 0 R >> >>"
+                    % (title, title, _escape(to_winansi(description)), stream)))
+            extra += b" /Names << /EmbeddedFiles << /Names [%s] >> >>" % b" ".join(sorted(specs))
+        objects[catalog - 1] = b"<< /Type /Catalog /Pages %d 0 R%s >>" % (pages_id, extra)
         info = add(b"<< /Title (" + _escape(to_winansi(self.title)) + b") /Producer (KCT builtin) >>")
 
         out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
@@ -248,6 +273,39 @@ class SimplePdf:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(bytes(out))
         return path
+
+    def _outline(self, add, objects: List[bytes], kids: List[int]) -> int:
+        """The bookmark tree; returns the object number of the outline root."""
+        root = add(b"")
+        numbers = [add(b"") for _ in self._bookmarks]
+        parents: List[int] = []
+        children: Dict[int, List[int]] = {root: []}
+        stack: List[tuple] = [(0, root)]
+        for index, (_, level, _, _) in enumerate(self._bookmarks):
+            while stack[-1][0] >= level:
+                stack.pop()
+            parent = stack[-1][1]
+            parents.append(parent)
+            children.setdefault(parent, []).append(numbers[index])
+            children.setdefault(numbers[index], [])
+            stack.append((level, numbers[index]))
+        position = {number: i for i, number in enumerate(numbers)}
+
+        def links(number: int) -> bytes:
+            mine = children.get(number, [])
+            return (b" /First %d 0 R /Last %d 0 R /Count %d" % (mine[0], mine[-1], len(mine))) if mine else b""
+
+        for parent, siblings in children.items():
+            for i, number in enumerate(siblings):
+                title, _, page, y = self._bookmarks[position[number]]
+                nav = (b" /Prev %d 0 R" % siblings[i - 1] if i else b"") + (
+                    b" /Next %d 0 R" % siblings[i + 1] if i + 1 < len(siblings) else b"")
+                objects[number - 1] = (b"<< /Title (%s) /Parent %d 0 R /Dest [%d 0 R /XYZ 0 %.2f 0]%s%s >>" % (
+                    _escape(to_winansi(title)), parent, kids[page], y, nav, links(number)))
+
+        objects[root - 1] = b"<< /Type /Outlines%s >>" % links(root)
+        return root
+
 
 
 def _unfilter(raw: bytes, width: int, height: int, channels: int) -> bytes:

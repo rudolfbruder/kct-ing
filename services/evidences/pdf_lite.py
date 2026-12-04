@@ -309,7 +309,7 @@ class PdfReader:
         self.trailer = self._trailer(data)
         if "Encrypt" in self.trailer:
             raise PdfLiteError("encrypted PDFs are not supported")
-        self.pages = [Page(self, d) for d in self._page_dicts()]
+        self.pages = [Page(self, d, number) for number, d in self._page_dicts()]
 
     # objects
 
@@ -360,15 +360,19 @@ class PdfReader:
 
     # pages
 
-    def _page_dicts(self) -> List[dict]:
+    @property
+    def catalog(self) -> dict:
         catalog = self.resolve(self.trailer.get("Root"))
         if not isinstance(catalog, dict):
             raise PdfLiteError("no catalog in the PDF")
-        pages: List[dict] = []
-        self._walk(catalog.get("Pages"), {}, pages, set())
+        return catalog
+
+    def _page_dicts(self) -> List[Tuple[Optional[int], dict]]:
+        pages: List[Tuple[Optional[int], dict]] = []
+        self._walk(self.catalog.get("Pages"), {}, pages, set())
         return pages
 
-    def _walk(self, node_ref, inherited: dict, out: List[dict], seen: set) -> None:
+    def _walk(self, node_ref, inherited: dict, out: list, seen: set) -> None:
         if isinstance(node_ref, Ref):
             if node_ref.num in seen:
                 return
@@ -387,12 +391,13 @@ class PdfReader:
             page = dict(node)
             for key, value in attrs.items():
                 page.setdefault(key, value)
-            out.append(page)
+            out.append((node_ref.num if isinstance(node_ref, Ref) else None, page))
 
 
 class Page:
-    def __init__(self, reader: PdfReader, dictionary: dict) -> None:
+    def __init__(self, reader: PdfReader, dictionary: dict, number: Optional[int] = None) -> None:
         self.reader, self.dict = reader, dictionary
+        self.number = number            # the page's object number (bookmarks point to it)
 
     def extract_text(self) -> str:
         return _PageText(self.reader).run(self.dict)

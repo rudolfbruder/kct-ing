@@ -16,6 +16,7 @@ you work on, in `.ai/guidelines/`:
 | [ai-agents.md](.ai/guidelines/ai-agents.md) | Agents, prompts in `prompts/`, output schemas, providers (fake, Gemini, Claude, replay) |
 | [interpretation.md](.ai/guidelines/interpretation.md) | Control details and test plan into test steps |
 | [evidence.md](.ai/guidelines/evidence.md) | Evidence upload, conversion (Word, Excel, email), splitting, the converter bucket |
+| [evidence-structure.md](.ai/guidelines/evidence-structure.md) | Evidence as structured JSON before the check: PDF layout, tables, sections, the JSON contract |
 | [assessment.md](.ai/guidelines/assessment.md) | Verdicts per test step, reference checks, the PDF report |
 | [storage.md](.ai/guidelines/storage.md) | Database drivers (memory, SQLite, BigQuery), files on local disk or GCS, cleanup |
 | [notebooks-and-apps.md](.ai/guidelines/notebooks-and-apps.md) | Notebooks and the Jupyter apps (`KctApp`, `BenchApp`, converter) |

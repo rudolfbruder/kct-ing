@@ -1,0 +1,80 @@
+# Evidence structure, version 1 (`kct.evidence-structure/1`)
+
+The JSON that `EvidenceStructureService` (`services/structure/`) writes for one evidence file,
+as `structure.json`. It is made without AI: the same file always gives the same JSON.
+Paths in it (`file`) are relative to the folder of `structure.json`.
+
+Positions (`bbox`, `column_edges`) are in PDF points (1/72 inch), measured from the top-left
+corner of the page: `[x0, top, x1, bottom]`. Pages are numbered from 1.
+
+## The document
+
+| Key | Type | What |
+|---|---|---|
+| `schema` | string | `kct.evidence-structure/1` |
+| `parser` | string | Name and version of the parser, `kct-pdf-structure/1` |
+| `file` | string | File name of the evidence |
+| `kind` | string | `pdf` (only PDF in this version) |
+| `sha256`, `size_bytes` | string, int | Of the evidence file |
+| `page_count` | int | |
+| `text_layer` | bool | false when no page has text (a scanned document) |
+| `scanned_pages` | int[] | Pages with no text and a picture over at least half of the page |
+| `metadata` | object | From the PDF's Info dictionary: `title`, `author`, `subject`, `creator`, `producer`, `creationdate`, `moddate` (only those present) |
+| `outline` | object[] | The PDF's bookmarks: `title`, `level` (1 = top), `page` (null when it points nowhere) |
+| `sections_from` | string | `bookmarks`, `headings` or `pages`: how the sections were found |
+| `pages` | object[] | Per page: `number`, `width`, `height`, `words`, `images`, `text_layer`, `scanned` |
+| `repeated_lines` | object[] | Running headers and footers, left out of the sections: `text` (of the first page), `variants` (how many different texts, e.g. "Page 1 of 4", "Page 2 of 4"), `position` (`top`/`bottom`), `pages` |
+| `repeated_images` | object[] | Pictures on most pages (logos), left out of the sections: picture keys (below) and `pages` |
+| `sections` | object | The content: one key per section, in reading order (below) |
+| `attachments` | object[] | Files embedded in the PDF (below) |
+| `warnings` | string[] | What a reader should know, e.g. a scanned page or a picture that could not be saved |
+
+## Sections
+
+The key is made from the title: lower case, letters and digits, `_` between words, at most
+60 characters (`2. Access list` gives `2_access_list`); a second section with the same title
+gets `_2`. Sections by page are `page_1`, `page_2`, ... Content before the first heading is
+in `front_matter`.
+
+| Key | Type | What |
+|---|---|---|
+| `title` | string | The heading or bookmark text, as in the file |
+| `level` | int | 1 = top level; 0 for `front_matter` |
+| `parent` | string or null | Key of the section this one is part of |
+| `source` | string | `bookmark`, `heading`, `page` or `start` |
+| `pages` | [int, int] | First and last page |
+| `blocks` | object[] | The content, in reading order |
+
+## Blocks
+
+Every block has `id` (`p3.b2`: page 3, 2nd block that starts on that page; stable for the
+same file), `type`, `page` (where it starts) and `bbox`.
+
+| `type` | Extra keys |
+|---|---|
+| `paragraph` | `text`: the lines of the file, joined with `\n` |
+| `heading` | `text`, `level`: a heading inside a section (only when sections come from bookmarks and the heading has no bookmark) |
+| `table` | `header` (string[] or null when the first row is not a header), `rows` (string[][]), `columns`, `pages` (all pages the table is on), `detected_by` (`ruled_grid`: drawn borders; `aligned_columns`: columns by spacing only), `column_edges` (x of each column border, on the first page) |
+| `image` | `file` (null when the format cannot be saved), `format` (`png`, `jpg`, `jp2`), `width_px`, `height_px`, `scan` (true for the picture of a scanned page) |
+
+Table cells hold the exact text of the file; text over several lines in one cell is joined
+with a space. A table that continues on the next page with the same columns is one block;
+the header row repeated on the new page is not in `rows`.
+
+## Attachments
+
+| Key | Type | What |
+|---|---|---|
+| `name` | string | File name as stored in the PDF |
+| `kind` | string | Extension, lower case (`pdf`, `msg`, `docx`, ...) |
+| `file` | string | Where it was saved (`attachments/1_name.pdf`) |
+| `size_bytes`, `sha256` | int, string | |
+| `page` | int or null | Page of the paperclip; null for a file of the whole PDF |
+| `description` | string | |
+| `status` | string | `parsed`, `not_parsed` (only PDF is parsed in this version) or `failed` |
+| `document` | object or null | For a parsed PDF: its own document, same format (pictures under `attachments/1_name.pdf.parts/`) |
+
+## Versioning
+
+Adding a key keeps version 1. Renaming or removing a key, or changing what a value means,
+makes version 2 (`kct.evidence-structure/2`, a new file here).

@@ -11,6 +11,7 @@ Notebook (kernel in the project folder, or see notebooks/02_hello.ipynb):
     kct.database.interpretations()
     kct.bench_cases.import_json("cases.json")      bench: cases with desired results (services/bench/)
     kct.bench_runs.launch("KC-0472")
+    kct.structures.extract(Path("EV-07.pdf"))      evidence as structured JSON (services/structure/)
 
 routes/api.py uses the same object, so API and notebook run identical code.
 """
@@ -36,6 +37,7 @@ from services.evidences.excel_converter import ExcelConverter
 from services.evidences.msg_converter import MsgConverter
 from services.files.file_service import FileService
 from services.playground.ask_service import AskService
+from services.structure.structure_service import EvidenceStructureService
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,7 @@ class App:
     msg_converter: MsgConverter
     bench_cases: CaseService
     bench_runs: RunService
+    structures: EvidenceStructureService
 
 
 @lru_cache(maxsize=1)
@@ -84,4 +87,5 @@ def boot() -> App:
         msg_converter=msg_converter,
         bench_cases=bench_cases,
         bench_runs=RunService(bench_cases.database, bench_cases),
+        structures=EvidenceStructureService(settings().storage_root / "structure"),
     )

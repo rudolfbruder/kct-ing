@@ -5,6 +5,7 @@ JSON Schemas of what KCT hands to other applications.
 | File | Model | What |
 |---|---|---|
 | `run_result.v1.json` | `RunResult` (`services/bench/contract.py`) | The answer of one bench run: verdict, steps, checked citations, evidence hashes |
+| `evidence_structure.v1.md` | `PdfStructure` (`services/structure/pdf_structure.py`) | One evidence file as structured JSON: sections, paragraphs, tables, pictures, attachments |
 
 Versioning: adding a field raises the minor version (`SCHEMA_VERSION` 1.0 to 1.1); renaming
 or removing one raises the major version and gets a new file (`run_result.v2.json`).

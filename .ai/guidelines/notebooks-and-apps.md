@@ -24,6 +24,7 @@ notebook with `ipywidgets`: no web server, no open port.
 | Control testing (case, steps, evidence, assess, result, history) | `KctApp`, `services/presentation/app.py` | `KCT_App.ipynb` |
 | Bench (test steps, run history, evidence, new run; import/export) | `BenchApp`, `services/presentation/bench_app.py` | `notebooks/13_bench.ipynb` (last cell) |
 | Converter (documents to PDF buckets) | `services/presentation/converter_app.py` | `KCT_Converter.ipynb` |
+| Evidence structure (PDF to JSON tree) | `services/presentation/structure_viewer.py` (`StructureApp`, `show_structure`) | `notebooks/14_evidence_structure.ipynb` |
 
 Rules for app code:
 
