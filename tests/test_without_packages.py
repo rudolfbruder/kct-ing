@@ -97,13 +97,13 @@ class WithoutPackagesTest(FakeAiTest):
         self.assertIn("• Source system: ServiceNow SD", text)
 
     def test_fake_pdfs_without_reportlab(self) -> None:
-        from factories import ControlFolderFactory, PdfFactory
+        from factories import PdfFactory, StructuredPdfFactory
 
         log = LiteReader(PdfFactory().make())
         self.assertEqual(len(log.pages), 120)
         self.assertIn("SD-104375 2026-02-01 08:00 RESET_PASSWORD verified_by=AGT-0193 status=Closed",
                       words(log.pages[0].extract_text()))
-        self.assertIn("Test Plan TP-PRC-IAM-014", LiteReader(ControlFolderFactory.test_plan()).pages[0].extract_text())
+        self.assertIn("User Access Review Q3 2026", LiteReader(StructuredPdfFactory().make()).pages[0].extract_text())
 
     def test_splitting_without_pypdf(self) -> None:
         from factories import PdfFactory

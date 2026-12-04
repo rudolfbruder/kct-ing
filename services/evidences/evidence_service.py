@@ -32,7 +32,7 @@ from pathlib import Path, PurePosixPath
 from typing import List, Optional, Union
 
 from services.ai.attachments import MIME_TYPES, Document
-from services.files.file_service import UploadedFile
+from services.evidences.uploads import UploadedFile
 from services.evidences.evidence_splitter import EvidencePart, EvidenceSplitter
 from services.evidences.units import EVIDENCE_SUFFIXES, EvidenceUnit, document, evidence_kind, is_output
 from services.evidences.docx_converter import DocxConversion, DocxConverter

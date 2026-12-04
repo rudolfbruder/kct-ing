@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from services.bench.agents.answers import BenchFindings, BenchVerdict
 from services.config import settings
-from services.control_testing.agents.prompt_file_agent import PromptFileAgent
+from services.ai.prompt_file_agent import PromptFileAgent
 
 
 class BenchFindingsAgent(PromptFileAgent):

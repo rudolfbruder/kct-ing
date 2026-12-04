@@ -8,7 +8,16 @@ from unittest import mock
 
 from services.ai.attachments import Document
 from services.ai.providers.base import ProviderRequest
-from services.control_testing.data import TestStepList
+from typing import List
+
+from pydantic import BaseModel
+
+
+
+class StepList(BaseModel):
+    """A small output schema, as an agent would give."""
+    steps: List[str]
+
 
 REQUEST = ProviderRequest(
     agent="test_steps",
@@ -18,7 +27,7 @@ REQUEST = ProviderRequest(
     model="some-model",
     max_tokens=1000,
     temperature=0,
-    output_schema=TestStepList,
+    output_schema=StepList,
 )
 ANSWER = '{"steps": []}'
 

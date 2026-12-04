@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from services.presentation import notebook as show
-from services.presentation.app import STYLE, _uploads
+from services.presentation.widgets import APP_STYLE, uploads
 from services.presentation.notebook import (
     AMBER, AMBER_BG, BLUE, CARD, GREEN, GREEN_BG, GREY, GREY_BG, RED, RED_BG, _badge, _html,
 )
@@ -206,7 +206,7 @@ class BenchApp:
         self.case_view.layout.display = ""
         self.case_view.add_class("kct-panel")
         self.views = {"cases": self.case_view, "io": self.io_panel, "settings": self.settings_panel}
-        self.widget = w.VBox([w.HTML(STYLE), banner, self.case_view, self.io_panel, self.settings_panel])
+        self.widget = w.VBox([w.HTML(APP_STYLE), banner, self.case_view, self.io_panel, self.settings_panel])
         self.widget.add_class("kct-app")
         self._show_run_info()
         self.refresh_cases()
@@ -351,7 +351,7 @@ class BenchApp:
 
     def upload_evidence(self, files: List[tuple]) -> list:
         """Files as (name, bytes)."""
-        from services.files.file_service import UploadedFile
+        from services.evidences.uploads import UploadedFile
 
         if not files:
             raise ValueError("Choose files first (Add files).")
@@ -731,11 +731,11 @@ class BenchApp:
         self.editor.layout.display = ""
 
     def _upload_clicked(self) -> None:
-        self.upload_evidence(_uploads(self.evidence_upload.value))
+        self.upload_evidence(uploads(self.evidence_upload.value))
         self.evidence_upload.value = ()
 
     def _import_clicked(self) -> None:
-        files = _uploads(self.json_upload.value)
+        files = uploads(self.json_upload.value)
         if not files:
             raise ValueError("Choose a JSON file first.")
         self.import_json(files[0][1])

@@ -28,7 +28,7 @@ from services.bench.data import Case, CaseFile, CaseInput
 from services.database.contracts import BenchRepository
 from services.database.exceptions import RecordNotFoundError
 from services.evidences.evidence_service import EvidenceService, StoredEvidence
-from services.files.file_service import UploadedFile
+from services.evidences.uploads import UploadedFile
 
 CaseLike = Union[CaseInput, dict]
 

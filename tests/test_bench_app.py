@@ -20,7 +20,7 @@ class BenchAppTest(FakeAiTest):
         kct = App.__new__(App)
         object.__setattr__(kct, "bench_cases", cases)
         object.__setattr__(kct, "bench_runs", runs)
-        from services.playground.ask_service import AskService
+        from services.ai.ask_service import AskService
 
         object.__setattr__(kct, "ask", AskService())
         return BenchApp(kct)

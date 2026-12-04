@@ -28,7 +28,7 @@ from services.database.drivers.bench_memory import MemoryBenchRepository  # noqa
 from services.database.drivers.bench_sqlite import SqliteBenchRepository  # noqa: E402
 from services.database.exceptions import DatabaseConfigurationError, RecordNotFoundError  # noqa: E402
 from services.evidences.evidence_service import EvidenceService  # noqa: E402
-from services.files.file_service import UploadedFile  # noqa: E402
+from services.evidences.uploads import UploadedFile  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
