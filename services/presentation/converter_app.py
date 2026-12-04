@@ -3,12 +3,12 @@
     from services.presentation.converter_app import ConverterApp
     ConverterApp()            # last line of a cell: shows the app
 
-Choose files (Word, PDF, Excel, Outlook .msg), click Convert to PDF. A spinner shows while the
-work runs. Each document gets its own bucket (a folder, see services/evidences/bucket.py) with
-the PDF and every file embedded in the document; the app shows the paths and download links.
+Choose files (Word, Excel, Outlook .msg, PDF, pictures, text), click Convert to PDF. A spinner
+shows while the work runs. Each file gets its own bucket (a folder, see services/evidences/bucket.py)
+with only PDFs and pictures: the file as PDF, and everything inside it (embedded files, email
+attachments) as PDF or picture. The app shows the paths and download links.
 
-Only Word (.docx) is converted for now. The other formats are accepted by the file picker so the
-whole path is visible, but they answer "not supported yet".
+Old Office files (.doc, .xls, .ppt) need LibreOffice; without it they answer "not supported here".
 
 The work is done by plain methods (convert_file, convert_uploads), so it can be used from code
 and is tested without a screen. Needs ipywidgets.
@@ -23,18 +23,20 @@ from html import escape
 from pathlib import Path
 from typing import List, Optional
 
-from services.evidences.bucket import CONVERTED, FAILED, PDF, SAVED, BucketConverter, BucketItem, safe_name
+from services.evidences.bucket import (CONVERTED, FAILED, IMAGE, PDF, SKIPPED, BucketConverter, BucketItem,
+                                       safe_name)
 from services.evidences.docx_converter import DocxConverter
 
 UNSUPPORTED = "unsupported"
 
 ORANGE, ORANGE_DARK, NAVY = "#FF6200", "#E55800", "#000066"
 
-# Formats the picker accepts, and the ones that really convert today.
-ACCEPTED = (".docx", ".doc", ".pdf", ".xlsx", ".xls", ".xlsm", ".msg")
-WORKING = (".docx",)
-FORMAT_NAMES = {".docx": "Word", ".doc": "Word (old .doc)", ".pdf": "PDF", ".xlsx": "Excel", ".xls": "Excel",
-                ".xlsm": "Excel", ".msg": "Outlook email"}
+# Formats shown on the screen (the picker accepts any file; the bucket decides).
+FORMATS = [("Word", ".docx"), ("Excel", ".xlsx"), ("Outlook email", ".msg"), ("PDF", ".pdf"),
+           ("Pictures", ".png"), ("Text / CSV", ".txt"), ("Old Word", ".doc"), ("Old Excel", ".xls"),
+           ("PowerPoint", ".pptx")]
+MIME = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+        ".gif": "image/gif", ".bmp": "image/bmp", ".tif": "image/tiff", ".tiff": "image/tiff"}
 
 # A download link carries the whole PDF inside the page, so only for files up to this size.
 MAX_LINK_BYTES = 20 * 1024 * 1024
@@ -56,7 +58,7 @@ STYLE = """
 .kct-conv .kct-chip { border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 600; }
 .kct-conv .kct-chip-on { background: #DCFCE7; color: #166534; }
 .kct-conv .kct-chip-off { background: #F3F4F6; color: #9CA3AF; }
-.kct-conv .kct-chip-off::after { content: " · soon"; font-weight: 500; }
+.kct-conv .kct-chip-off::after { content: " · needs LibreOffice"; font-weight: 500; }
 .kct-conv .kct-row { gap: 10px; align-items: center; }
 .kct-conv .kct-btn {
   border-radius: 9px !important; font-weight: 600 !important; font-size: 13px !important; height: 38px !important;
@@ -86,8 +88,8 @@ STYLE = """
 .kct-conv ul.kct-tree li { margin: 8px 0; }
 .kct-conv .kct-note { color: #6B7280; font-size: 12px; margin-top: 3px; }
 .kct-conv .kct-tag { border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; margin-left: 4px; }
-.kct-conv .kct-tag-converted, .kct-conv .kct-tag-pdf { background: #DCFCE7; color: #166534; }
-.kct-conv .kct-tag-saved { background: #F3F4F6; color: #4B5563; }
+.kct-conv .kct-tag-converted, .kct-conv .kct-tag-pdf, .kct-conv .kct-tag-image { background: #DCFCE7; color: #166534; }
+.kct-conv .kct-tag-skipped { background: #F3F4F6; color: #4B5563; }
 .kct-conv .kct-tag-failed { background: #FEE2E2; color: #991B1B; }
 </style>
 """
@@ -118,10 +120,10 @@ class ConverterApp:
         """Convert one uploaded file into its bucket (a folder with the PDF and the embedded files)."""
         name = safe_name(name)
         suffix = Path(name).suffix.lower()
-        if suffix not in WORKING:
-            kind = FORMAT_NAMES.get(suffix, suffix or "this file")
-            return BucketItem(name=name, status=UNSUPPORTED,
-                              error=f"{kind} is not supported yet. Only Word (.docx) is converted for now.")
+        if not self.converter.supported(name):
+            why = "needs LibreOffice, which is not installed here" if suffix in (".doc", ".xls", ".ppt", ".pptx", ".rtf") \
+                else "this kind of file cannot be converted"
+            return BucketItem(name=name, status=UNSUPPORTED, error=f"{suffix or 'A file without a type'}: {why}.")
         try:
             return self.converter.convert_bytes(name, content, folder or self._new_folder())
         except Exception as exc:  # shown in the app, never a crash
@@ -129,7 +131,7 @@ class ConverterApp:
 
     def convert_uploads(self, uploads: List[tuple]) -> List[BucketItem]:
         """Convert (name, bytes) pairs; the buckets of one click go into one new folder."""
-        folder = self._new_folder() if any(Path(n).suffix.lower() in WORKING for n, _ in uploads) else None
+        folder = self._new_folder() if any(self.converter.supported(n) for n, _ in uploads) else None
         self.results = [self.convert_file(name, content, folder) for name, content in uploads]
         return self.results
 
@@ -146,21 +148,23 @@ class ConverterApp:
 
         self.w = w
         chips = "".join(
-            f"<span class='kct-chip {'kct-chip-on' if s in WORKING else 'kct-chip-off'}'>{escape(FORMAT_NAMES[s])} {s}</span>"
-            for s in ACCEPTED)
+            f"<span class='kct-chip {'kct-chip-on' if self.converter.supported('x' + s) else 'kct-chip-off'}'>"
+            f"{escape(label)}</span>" for label, s in FORMATS)
         header = w.HTML(
             STYLE +
             "<div class='kct-card'><div class='kct-head'><div class='kct-logo'>PDF</div><div>"
             "<div class='kct-title'>Document to PDF</div>"
-            "<div class='kct-sub'>Choose a document, convert it, download the PDF. Files embedded in the document "
-            "are taken out too. Nothing leaves this machine.</div>"
+            "<div class='kct-sub'>Choose a document; get a bucket: a folder with the document as PDF and "
+            "everything inside it (embedded files, email attachments) as PDF or picture. "
+            "Nothing leaves this machine.</div>"
             "</div></div>"
-            "<div class='kct-warn' style='margin-top:14px'><b>Only Word (.docx) works for now.</b> "
-            "PDF, Excel and Outlook (.msg) files can be chosen, but they are not converted yet. "
-            "Files embedded in a Word document are all saved in its bucket; the embedded Word documents "
-            "are converted too.</div>"
+            "<div class='kct-warn' style='margin-top:14px'><b>Early version.</b> Word, Excel, Outlook emails, "
+            "PDF, pictures and text work without LibreOffice; the PDFs keep the content, not the exact layout. "
+            + ("" if self.converter._libreoffice() else
+               "Old Office files (.doc, .xls, .ppt) and PowerPoint need LibreOffice, which is not installed here. ")
+            + "Embedded objects that are not files (equations, charts) are listed, not saved.</div>"
             f"<div class='kct-formats'>{chips}</div></div>")
-        self.upload = w.FileUpload(accept=",".join(ACCEPTED), multiple=True, description="Choose files")
+        self.upload = w.FileUpload(multiple=True, description="Choose files")
         self.convert_button = w.Button(description="Convert to PDF", icon="file-pdf-o")
         self.upload.add_class("kct-btn")
         self.convert_button.add_class("kct-btn")
@@ -205,36 +209,36 @@ class ConverterApp:
 
     @staticmethod
     def render(results: List[BucketItem]) -> str:
-        """HTML for the results: per document its bucket, the PDF, and every embedded file."""
+        """HTML for the results: per file its bucket, the PDF, and every file that was inside it."""
         budget = [MAX_LINK_BYTES * 2]     # download links of one click carry at most this much
 
-        def link(pdf: Path) -> str:
-            size = pdf.stat().st_size
+        def link(file: Path) -> str:
+            size = file.stat().st_size
             if size > MAX_LINK_BYTES or size > budget[0]:
                 return ""
             budget[0] -= size
-            data = base64.b64encode(pdf.read_bytes()).decode("ascii")
-            return (f" <a class='kct-dl kct-dl-small' download='{escape(pdf.name)}' "
-                    f"href='data:application/pdf;base64,{data}'>Download</a>")
+            data = base64.b64encode(file.read_bytes()).decode("ascii")
+            mime = MIME.get(file.suffix.lower(), "application/octet-stream")
+            return (f" <a class='kct-dl kct-dl-small' download='{escape(file.name)}' "
+                    f"href='data:{mime};base64,{data}'>Download</a>")
 
         def path(p: Path, base: Optional[Path] = None) -> str:
-            shown = str(p)
-            if base is not None:
-                try:
-                    shown = p.relative_to(base).as_posix()
-                except ValueError:
-                    pass
+            shown = p.relative_to(base).as_posix() if base is not None else str(p)
             return f"<span class='kct-path' title='{escape(str(p))}'>{escape(shown)}</span>"
+
+        labels = {CONVERTED: "converted to PDF", PDF: "PDF, kept", IMAGE: "picture, kept", SKIPPED: "skipped",
+                  FAILED: "failed"}
+        icons = {CONVERTED: "📄", PDF: "📄", IMAGE: "🖼️", SKIPPED: "➖", FAILED: "❌"}
 
         def tree(items: List[BucketItem], base: Path) -> str:
             rows = []
             for c in items:
-                icon = {CONVERTED: "📄", PDF: "📄", SAVED: "📎", FAILED: "❌"}.get(c.status, "•")
-                label = {CONVERTED: "converted to PDF", PDF: "already a PDF", SAVED: "saved", FAILED: "failed"}[c.status]
-                where = path(c.pdf, base) + link(c.pdf) if c.pdf else path(c.source, base) if c.source else ""
+                where = path(c.output, base) + link(c.output) if c.output else ""
                 note = f"<div class='kct-note'>{escape(c.error)}</div>" if c.error else ""
-                rows.append(f"<li>{icon} <b>{escape(c.name)}</b> <span class='kct-tag kct-tag-{c.status}'>{label}</span>"
-                            f"<br>{where}{note}{tree(c.children, base) if c.children else ''}</li>")
+                rows.append(f"<li>{icons.get(c.status, '•')} <b>{escape(c.name)}</b> "
+                            f"<span class='kct-tag kct-tag-{c.status}'>{labels.get(c.status, c.status)}</span>"
+                            f"{'<br>' + where if where else ''}{note}"
+                            f"{tree(c.children, base) if c.children else ''}</li>")
             return f"<ul class='kct-tree'>{''.join(rows)}</ul>"
 
         parts = []
@@ -245,17 +249,20 @@ class ConverterApp:
             if r.folder is None:
                 parts.append(f"<div class='kct-result kct-err'>❌ <b>{escape(r.name)}</b> failed: {escape(r.error)}</div>")
                 continue
-            embedded = sum(1 for _ in r.walk()) - 1
-            head = (f"✅ <b>{escape(r.name)}</b> converted <span style='color:#6B7280'>"
-                    f"({r.pdf.stat().st_size / 1024:.0f} KB, engine: {escape(r.engine)})</span>"
-                    if r.pdf else f"❌ <b>{escape(r.name)}</b>: the document itself failed: {escape(r.error)}")
+            inside = sum(1 for _ in r.walk()) - 1
+            files = sum(1 for i in r.walk() if i.output)
+            ok = r.output is not None
+            head = (f"✅ <b>{escape(r.name)}</b>: {labels[r.status]} <span style='color:#6B7280'>"
+                    f"({r.output.stat().st_size / 1024:.0f} KB{', engine: ' + escape(r.engine) if r.engine else ''})"
+                    f"</span>" if ok else f"❌ <b>{escape(r.name)}</b> itself failed: {escape(r.error)}")
             parts.append(
-                f"<div class='kct-result {'kct-ok' if r.pdf else 'kct-err'}'>{head}"
-                f"<div style='margin-top:8px'>Bucket (everything for this document):<br>{path(r.folder)}</div>"
-                + (f"<div style='margin-top:8px'>PDF:<br>{path(r.pdf)}{link(r.pdf)}</div>" if r.pdf else "")
-                + (f"<div style='margin-top:10px'><b>Embedded files ({embedded})</b>"
+                f"<div class='kct-result {'kct-ok' if ok else 'kct-err'}'>{head}"
+                f"<div style='margin-top:8px'>Bucket ({files} file{'s' if files != 1 else ''}, PDF and pictures only):"
+                f"<br>{path(r.folder)}</div>"
+                + (f"<div style='margin-top:8px'>The file itself:<br>{path(r.output)}{link(r.output)}</div>" if ok else "")
+                + (f"<div style='margin-top:10px'><b>Inside it ({inside})</b>"
                    f"<div class='kct-note'>Paths inside the bucket.</div>{tree(r.children, r.folder)}</div>"
-                   if r.children else "<div class='kct-note' style='margin-top:8px'>No embedded files.</div>")
+                   if r.children else "<div class='kct-note' style='margin-top:8px'>Nothing inside it.</div>")
                 + "</div>")
         return "".join(parts)
 

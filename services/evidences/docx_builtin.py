@@ -63,6 +63,7 @@ class Para:
 @dataclass
 class TableBlock:
     rows: List[List[str]]
+    widths: Optional[List[float]] = None    # relative column widths; None = all the same
 
 
 class _Reader:
@@ -301,9 +302,9 @@ def _roman(number: int) -> str:
 # --- putting it on pages ----------------------------------------------------------------------
 
 class _Layout:
-    def __init__(self, pdf: SimplePdf, package: zipfile.ZipFile) -> None:
+    def __init__(self, pdf: SimplePdf, read=None) -> None:
         self.pdf = pdf
-        self.package = package
+        self.read = read or (lambda part: (_ for _ in ()).throw(KeyError(part)))   # picture part -> bytes
         self.left = MARGIN
         self.right = pdf.width - MARGIN
         self.top = pdf.height - MARGIN
@@ -358,7 +359,7 @@ class _Layout:
 
     def image(self, part: str) -> None:
         try:
-            data = self.package.read(part)
+            data = self.read(part)
         except KeyError:
             return
         image = self.pdf.add_image(data)
@@ -380,30 +381,33 @@ class _Layout:
     def table(self, block: TableBlock) -> None:
         rows = block.rows
         columns = max(len(r) for r in rows)
-        col_w = (self.right - self.left) / columns
+        full = self.right - self.left
+        weights = (block.widths or [])[:columns]
+        weights = weights + [1.0] * (columns - len(weights))
+        widths = [full * w / sum(weights) for w in weights]
+        lefts = [self.left + sum(widths[:i]) for i in range(columns + 1)]
         pad, leading = 3, CELL * 1.25
         self.y -= 4
         for index, row in enumerate(rows):
             row = row + [""] * (columns - len(row))
-            wrapped = [_wrap([Run(cell, index == 0)], CELL, col_w - 2 * pad) for cell in row]
+            wrapped = [_wrap([Run(cell, index == 0)], CELL, widths[col] - 2 * pad) for col, cell in enumerate(row)]
             height = max(len(cell) for cell in wrapped) * leading + 2 * pad
             if self.y - height < self.bottom:
                 self.page()
             top = self.y
             if index == 0:
-                self.pdf.box(self.left, top - height, columns * col_w, height, gray=0.94)
+                self.pdf.box(self.left, top - height, full, height, gray=0.94)
             for col, lines in enumerate(wrapped):
                 y = top - pad
                 for line in lines:
                     y -= leading
-                    x = self.left + col * col_w + pad
-                    for text, font, width in line:
+                    x = lefts[col] + pad
+                    for text, font, width in line or []:
                         self.pdf.text(x, y + (leading - CELL) * 0.6, text, font=font, size=CELL)
                         x += width
-            self.pdf.line(self.left, top, self.left + columns * col_w, top)
-            self.pdf.line(self.left, top - height, self.left + columns * col_w, top - height)
-            for col in range(columns + 1):
-                x = self.left + col * col_w
+            self.pdf.line(self.left, top, self.left + full, top)
+            self.pdf.line(self.left, top - height, self.left + full, top - height)
+            for x in lefts:
                 self.pdf.line(x, top, x, top - height)
             self.y = top - height
         self.y -= 8
@@ -446,6 +450,21 @@ def _wrap(runs: List[Run], size: float, width: float) -> list:
     return lines
 
 
+def render(blocks: list, pdf: Path, title: str = "", read=None) -> Path:
+    """Write paragraphs (Para) and tables (TableBlock) as a PDF. read(part) gives picture bytes.
+    Used by every builtin converter (Word, Excel, Outlook, text), so they all look the same."""
+    writer = SimplePdf(title=title, size=A4)
+    layout = _Layout(writer, read)
+    for block in blocks:
+        if isinstance(block, Para):
+            layout.paragraph(block)
+        elif block.rows:
+            layout.table(block)
+    if not blocks:
+        writer.text(MARGIN, writer.height - MARGIN - BODY, "(empty document)", font="italic")
+    return writer.save(pdf)
+
+
 def to_pdf(source: Path, pdf: Path) -> Path:
     """Convert one .docx into pdf, with the standard library only."""
     try:
@@ -457,16 +476,7 @@ def to_pdf(source: Path, pdf: Path) -> Path:
             blocks = _Reader(package).blocks()
         except ElementTree.ParseError as exc:
             raise ConversionError(f"{Path(source).name}: the Word XML cannot be read ({exc})") from exc
-        writer = SimplePdf(title=Path(source).stem, size=A4)
-        layout = _Layout(writer, package)
-        for block in blocks:
-            if isinstance(block, Para):
-                layout.paragraph(block)
-            elif block.rows:
-                layout.table(block)
-        if not blocks:
-            writer.text(MARGIN, writer.height - MARGIN - BODY, "(empty document)", font="italic")
-        return writer.save(pdf)
+        return render(blocks, pdf, Path(source).stem, package.read)
 
 
 def sample_docx(paragraphs: List[str]) -> bytes:

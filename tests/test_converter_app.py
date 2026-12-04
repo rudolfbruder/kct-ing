@@ -19,6 +19,7 @@ class ConverterAppTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.app = ConverterApp(output_root=self.root, engine="builtin", show=False)
+        self.app.converter.use_libreoffice = False
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
@@ -30,19 +31,18 @@ class ConverterAppTest(unittest.TestCase):
         self.assertTrue(item.pdf.read_bytes().startswith(b"%PDF"))
         self.assertEqual(item.pdf.parent, item.folder)
         self.assertEqual(item.folder.name, "Evidence 01")
-        self.assertTrue((item.folder / "source" / "Evidence 01.docx").is_file())
-        self.assertTrue((item.folder / "manifest.json").is_file())
+        self.assertEqual(sorted(p.name for p in item.folder.iterdir()), ["Evidence 01.pdf", "manifest.json"])
         html = ConverterApp.render([item])
         self.assertIn(str(item.pdf), html)
         self.assertIn(str(item.folder), html)
         self.assertIn("data:application/pdf;base64,", html)
-        self.assertIn("No embedded files", html)
+        self.assertIn("Nothing inside it", html)
 
-    def test_other_formats_are_not_supported_yet(self) -> None:
-        for name in ("a.pdf", "b.xlsx", "c.msg", "d.doc"):
+    def test_old_office_needs_libreoffice(self) -> None:
+        for name in ("d.doc", "e.xls", "f.exe"):
             item = self.app.convert_file(name, b"anything")
             self.assertEqual(item.status, UNSUPPORTED)
-            self.assertIn("not supported yet", item.error)
+        self.assertIn("LibreOffice", self.app.convert_file("d.doc", b"x").error)
         self.assertEqual(list(self.root.iterdir()), [])   # nothing saved for them
 
     def test_broken_word_file_is_an_error_not_a_crash(self) -> None:
@@ -52,11 +52,15 @@ class ConverterAppTest(unittest.TestCase):
         self.assertIn("failed", ConverterApp.render([item]))
 
     def test_one_folder_per_click(self) -> None:
-        items = self.app.convert_uploads([("a.docx", sample_docx(["a"])), ("b.xlsx", b"x"),
+        items = self.app.convert_uploads([("a.docx", sample_docx(["a"])), ("b.exe", b"x"),
                                           ("a.docx", sample_docx(["again"]))])
         self.assertEqual([i.status for i in items], ["converted", UNSUPPORTED, "converted"])
         self.assertEqual(items[0].folder.parent, items[2].folder.parent)
         self.assertEqual(items[2].folder.name, "a_2")       # same name, own bucket
+
+    def test_pdf_and_picture_uploads(self) -> None:
+        self.assertEqual(self.app.convert_file("scan.pdf", b"%PDF-1.4 fake").status, "pdf")
+        self.assertEqual(self.app.convert_file("shot.jpg", b"\xff\xd8\xff fake").status, "image")
 
     def test_safe_names(self) -> None:
         self.assertEqual(safe_name("../../etc/passwd.docx"), "passwd.docx")
@@ -65,7 +69,7 @@ class ConverterAppTest(unittest.TestCase):
     @unittest.skipUnless(HAS_WIDGETS, "ipywidgets is needed")
     def test_screen_click(self) -> None:
         app = ConverterApp(output_root=self.root, engine="builtin", show=True)
-        self.assertIn("Only Word (.docx) works for now", app.box.children[0].value)
+        self.assertIn("Early version", app.box.children[0].value)
         app.start()   # nothing chosen
         self.assertIn("Choose a file first", app.status.value)
         app.upload.value = ({"name": "ev.docx", "type": "", "size": 1, "content": memoryview(sample_docx(["x"])),

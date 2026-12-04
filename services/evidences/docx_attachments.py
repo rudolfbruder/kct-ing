@@ -16,7 +16,8 @@ Word keeps embedded files in word/embeddings/ of the .docx (a ZIP), in two forms
                    "CONTENTS" stream          often a PDF (Acrobat)
                    "Workbook" / "WordDocument" an old Excel (.xls) / Word (.doc) file: the
                                               .bin itself is that file
-                 Anything else is kept as .bin.
+                 Anything else (an equation, a chart, a drawing object ...) is not a file:
+                 it is reported with what Word calls it (kind "ole-unknown"), not saved.
 
 The order is the order in which the objects appear in the document. Needs no package: OLE
 files are read with services/evidences/ole.py.
@@ -45,6 +46,12 @@ class EmbeddedFile:
     data: bytes
     part: str          # where it is inside the .docx, e.g. word/embeddings/oleObject1.bin
     kind: str          # "package", "ole-native", "ole-package", "ole-contents", "ole-file", "ole-unknown"
+    description: str = ""   # for "ole-unknown": what Word says the object is, e.g. "Microsoft Visio Drawing"
+
+    @property
+    def known(self) -> bool:
+        """False for objects that are not a file we can name (an equation, a chart, ...): not worth saving."""
+        return self.kind != "ole-unknown"
 
     @property
     def suffix(self) -> str:
@@ -106,11 +113,17 @@ def _normalize(path: str) -> str:
 def _read(part: str, data: bytes) -> EmbeddedFile:
     base = PurePosixPath(part).name
     if not is_ole(data):                     # not an OLE file: a package (.xlsx, .docx ...)
-        return EmbeddedFile(name=_with_office_suffix(base, data), data=data, part=part, kind="package")
+        name = _with_office_suffix(base, data)
+        if PurePosixPath(name).suffix.lower() == ".bin":
+            suffix = sniff_suffix(data)
+            if not suffix:
+                return EmbeddedFile(name=name, data=data, part=part, kind="ole-unknown", description="unknown object")
+            name = PurePosixPath(name).stem + suffix
+        return EmbeddedFile(name=name, data=data, part=part, kind="package")
     try:
         streams = ole_streams(data)
     except (OleError, struct.error, UnicodeDecodeError):
-        return EmbeddedFile(name=base, data=data, part=part, kind="ole-unknown")
+        return EmbeddedFile(name=base, data=data, part=part, kind="ole-unknown", description="unreadable object")
     stem = PurePosixPath(base).stem
     if "\x01ole10native" in streams:
         native = parse_ole10native(streams["\x01ole10native"])
@@ -132,7 +145,14 @@ def _read(part: str, data: bytes) -> EmbeddedFile:
         return EmbeddedFile(name=stem + ".ppt", data=data, part=part, kind="ole-file")
     if "__properties_version1.0" in streams:
         return EmbeddedFile(name=stem + ".msg", data=data, part=part, kind="ole-file")
-    return EmbeddedFile(name=base, data=data, part=part, kind="ole-unknown")
+    if "visiodocument" in streams:
+        return EmbeddedFile(name=stem + ".vsd", data=data, part=part, kind="ole-file")
+    for content in streams.values():          # a stream that is a whole known file (PDF, picture, Office)
+        suffix = sniff_suffix(content)
+        if suffix and suffix != ".bin":
+            return EmbeddedFile(name=stem + suffix, data=content, part=part, kind="ole-contents")
+    return EmbeddedFile(name=base, data=data, part=part, kind="ole-unknown",
+                        description=_user_type(streams.get("\x01compobj", b"")) or "unknown object")
 
 
 def _with_office_suffix(name: str, data: bytes) -> str:
@@ -184,8 +204,50 @@ def parse_ole10native(stream: bytes):
         data = stream[pos:pos + size]
     except (struct.error, ValueError):
         return None
-    name = next((PurePosixPath(n.replace("\\", "/")).name for n in (label, original, temp) if n.strip()), "")
-    return (name or "attachment.bin"), data
+    names = [PurePosixPath(n.replace("\\", "/")).name for n in (label, original, temp) if n.strip()]
+    name = next((n for n in names if PurePosixPath(n).suffix), names[0] if names else "attachment")
+    if not PurePosixPath(name).suffix:
+        name += sniff_suffix(data) or ""
+    return name, data
+
+
+def sniff_suffix(data: bytes) -> Optional[str]:
+    """The file type judged by its first bytes, or None when not known."""
+    if data.startswith(b"%PDF"):
+        return ".pdf"
+    if data.startswith(b"\x89PNG"):
+        return ".png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if data[:4] in (b"GIF8",):
+        return ".gif"
+    if data.startswith(b"PK"):
+        return _office_suffix(data)
+    if data.startswith(b"{\\rtf"):
+        return ".rtf"
+    if is_ole(data):
+        try:
+            streams = ole_streams(data)
+        except (OleError, struct.error, UnicodeDecodeError):
+            return None
+        if "worddocument" in streams:
+            return ".doc"
+        if "workbook" in streams or "book" in streams:
+            return ".xls"
+        if "__properties_version1.0" in streams:
+            return ".msg"
+    return None
+
+
+def _user_type(compobj: bytes) -> str:
+    """What Word calls the object ("Microsoft Equation 3.0"), from the CompObj stream."""
+    try:
+        (length,) = struct.unpack_from("<I", compobj, 28)
+        if 0 < length < 400:
+            return compobj[32:32 + length].split(b"\0", 1)[0].decode("latin-1").strip()
+    except struct.error:
+        pass
+    return ""
 
 
 def make_ole10native(name: str, data: bytes) -> bytes:
