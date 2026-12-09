@@ -1,15 +1,24 @@
-"""EvidenceController: an evidence file in, its structured JSON out (kct.evidence.parse_evidence)."""
+"""EvidenceController: list evidence files, parse one, read the results of a case."""
 from __future__ import annotations
 
-from fastapi import File, UploadFile
+from typing import List
 
-from app.Domain.Evidence.Data.uploaded_file import UploadedFile
+from pydantic import BaseModel
+
 from bootstrap.app import boot
 
 
+class ParseRequest(BaseModel):
+    case_id: str
+    path: str                  # in the bucket: "KC-0472/EV-07.pdf"
+
+
 class EvidenceController:
-    async def parse(self, file: UploadFile = File(...)) -> dict:
-        """The JSON of kct.evidence-structure/1. Pictures and attachments stay on the server,
-        under <storage>/structure/<file name>/ (their paths are in the JSON)."""
-        upload = UploadedFile(name=file.filename or "evidence.pdf", data=await file.read())
-        return boot().evidence.parse_evidence.execute(upload).to_json()
+    def files(self, prefix: str = "") -> List[str]:
+        return boot().evidence.queries.files(prefix)
+
+    def parse(self, request: ParseRequest) -> dict:
+        return boot().evidence.parse_evidence.execute(request.case_id, request.path).model_dump(mode="json", by_alias=True)
+
+    def results(self, case_id: str) -> List[dict]:
+        return [r.model_dump(mode="json", by_alias=True) for r in boot().evidence.queries.results(case_id)]

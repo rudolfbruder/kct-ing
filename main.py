@@ -10,6 +10,6 @@ from fastapi import FastAPI
 from app.Http import exception_handlers
 from routes.api import router
 
-app = FastAPI(title="KCT", version="0.3.0")
+app = FastAPI(title="KCT evidence to JSON", version="0.4.0")
 app.include_router(router)
 exception_handlers.register(app)

@@ -1,0 +1,70 @@
+schema: spec-driven
+
+context: |
+  KCT (Key Control Testing) prepares the test of a bank's key controls. A case has a
+  made-up id and a title, a test plan PDF, a control details PDF, evidence PDFs, and test
+  steps given by the business (text and desired outcome). A run summarises the test plan
+  and control details, checks the evidence per step, and is scored against the desired
+  outcomes. This branch builds the first part: evidence PDF to JSON, without AI.
+
+  Stack: Python 3.10+, pdfplumber + pypdf (reading PDFs), pydantic (DTOs),
+  google-cloud-storage (evidence bucket), google-cloud-bigquery (results), FastAPI (API),
+  ipywidgets (Jupyter app). Runs on Vertex AI Workbench at the bank.
+
+  Architecture (Laravel style, see .ai/guidelines/architecture.md):
+  - app/Domain/<Area>/ with Actions/ (one change, execute()), Queries/ (reads), Data/
+    (pydantic DTOs, names end in Data), Contracts/ (interfaces), Services/ (implementations),
+    Parsers/, Exceptions/.
+  - Every implementation sits behind a Contract and is picked in app/Providers/ from
+    settings (KCT_* in .env). Notebooks, the app and the API call the same actions.
+  - BigQuery tables only through numbered SQL files in database/migrations/
+    (./kct.sh migrate); the code never creates or changes tables. Tables are append only.
+
+  Hard constraints:
+  - The repository is public; evidence is C3 confidential. No real bank data, no secrets,
+    no documents in the repository. Test PDFs are made by tests/sample_pdf.py.
+  - The parser uses no AI: the same file always gives the same JSON.
+  - Simple code a colleague can review line by line: use what pdfplumber and pypdf offer,
+    early returns, no clever one-liners, a one- or two-sentence comment on methods that
+    hold a decision.
+  - Plain English for non-native speakers in code, docs and specs.
+  - New packages need the bank's approval: name every new dependency, its licence and
+    whether it has native code.
+
+  Detailed rules live in AGENTS.md and .ai/guidelines/*.md: cite them, do not restate them.
+
+rules:
+  proposal:
+    - Keep Why and What Changes short; implementation detail belongs in
+      design.md.
+    - Say whether the change alters the JSON contract
+      (docs/contracts/evidence_structure.v*.md) or a BigQuery table; both need a
+      version or a migration.
+    - Name each capability as a kebab-case slug matching the spec folder.
+    - List any new package, with licence and native code yes/no.
+  design:
+    - Anchor every claim about current behaviour to a real file or class in this
+      repo.
+    - Record rejected alternatives with the reason.
+    - Say which Contract the change adds or implements and how the provider
+      picks it.
+    - For a table change, name the new migration file; never edit one that has
+      run.
+  tasks:
+    - Order tasks so tests and the notebook pass after every task.
+    - Include a task for tests (tests/Unit and tests/Feature, no cloud) and one
+      for updating README, AGENTS.md and the guideline the change makes wrong.
+    - End with running `python -m unittest discover tests` and `python
+      scripts/run_notebooks.py`.
+  specs:
+    - Write requirements as observable behaviour, never as implementation steps.
+    - Add scenarios for failure and edge paths, not only the happy path.
+    - Use fake ids (KC-0472, EV-07) in examples, never real bank data.
+
+operations:
+  apply:
+    guidance:
+      - Follow AGENTS.md; commit only when the user asks, with tests and
+        notebooks passing.
+githubCopilot:
+  cloudAgent: false

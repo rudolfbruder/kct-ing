@@ -1,57 +1,67 @@
-"""ParseEvidence: an evidence file into StructuredDocumentData, saved with its pictures and files.
+"""ParseEvidence: parse one evidence file of a case, save the JSON next to it, record the result.
 
-    document = kct.evidence.parse_evidence.execute(Path("EV-07.pdf"))
-    document = kct.evidence.parse_evidence.execute(UploadedFile("EV-07.pdf", data))
-    document.sections["2_access_list"].blocks[0].rows
-    kct.evidence.parsed.json_path("EV-07.pdf")              where it was saved
+    result = kct.evidence.parse_evidence.execute("KC-0472", "KC-0472/EV-07.pdf")
+    result.document              StructuredDocumentData
+    result.output_uri            gs://bucket/KC-0472/EV-07.structure/structure.json
 
-What is written (the folder is emptied first, so nothing of an earlier run stays):
+What is written next to the file (the folder is emptied first, so nothing of an earlier run stays):
 
-    <storage>/structure/EV-07/structure.json
-    <storage>/structure/EV-07/images/p3_1.png                 pictures, as named in the JSON
-    <storage>/structure/EV-07/attachments/1_approval.pdf      files embedded in the PDF
+    KC-0472/EV-07.structure/structure.json
+    KC-0472/EV-07.structure/images/p3_1.png              pictures, as named in the JSON
+    KC-0472/EV-07.structure/attachments/1_approval.pdf   files embedded in the PDF
 
-save=False only parses. target= writes to another folder. No AI: the same file always gives
-the same JSON. Files no parser reads raise UnsupportedEvidence.
+and one row in the results table (BigQuery): case id, file, output, the JSON.
 """
 from __future__ import annotations
 
 import json
-import shutil
-from pathlib import Path
-from typing import Optional, Union
+from datetime import datetime, timezone
+from pathlib import PurePosixPath
 
-from app.Domain.Evidence.Data.structured_document import ParsedEvidence, StructuredDocumentData
-from app.Domain.Evidence.Data.uploaded_file import UploadedFile
-from app.Domain.Evidence.Queries.parsed_evidence_queries import JSON_NAME, ParsedEvidenceQueries
+from app.Domain.Evidence.Contracts.evidence_storage import EvidenceStorage
+from app.Domain.Evidence.Contracts.parse_result_repository import ParseResultRepository
+from app.Domain.Evidence.Data.parse_result import ParseResultData
 from app.Domain.Evidence.Services.evidence_parsers import EvidenceParsers
+
+OUTPUT_SUFFIX = ".structure"
+JSON_NAME = "structure.json"
+
+
+def output_folder(path: str) -> str:
+    """KC-0472/EV-07.pdf -> KC-0472/EV-07.structure/"""
+    file = PurePosixPath(path)
+    return str(file.with_name(file.stem + OUTPUT_SUFFIX)) + "/"
 
 
 class ParseEvidence:
-    def __init__(self, parsers: EvidenceParsers, parsed: ParsedEvidenceQueries) -> None:
+    def __init__(self, parsers: EvidenceParsers, storage: EvidenceStorage, results: ParseResultRepository) -> None:
         self.parsers = parsers
-        self.parsed = parsed
+        self.storage = storage
+        self.results = results
 
-    def execute(self, source: Union[Path, str, UploadedFile], save: bool = True,
-                target: Optional[Path] = None) -> StructuredDocumentData:
-        if isinstance(source, UploadedFile):
-            name, data = source.name, source.data
-        else:
-            name, data = Path(source).name, Path(source).read_bytes()
-        result = self.parsers.for_file(name).parse(data, name)
-        if save:
-            self._write(result, Path(target) if target else self.parsed.folder_for(name))
-        return result.document
+    def execute(self, case_id: str, path: str) -> ParseResultData:
+        # Parse first: a file that cannot be parsed leaves the output of an earlier run untouched.
+        name = PurePosixPath(path).name
+        parser = self.parsers.for_file(name)
+        data = self.storage.read(path)
+        parsed = parser.parse(data, name)
 
-    @staticmethod
-    def _write(result: ParsedEvidence, folder: Path) -> Path:
-        if folder.exists():
-            shutil.rmtree(folder)
-        folder.mkdir(parents=True)
-        for relative, data in sorted(result.assets.items()):
-            asset = folder / relative
-            asset.parent.mkdir(parents=True, exist_ok=True)
-            asset.write_bytes(data)
-        path = folder / JSON_NAME
-        path.write_text(json.dumps(result.document.to_json(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        return path
+        # Empty the output folder, so no picture of an earlier run stays next to the new JSON.
+        folder = output_folder(path)
+        self.storage.delete_folder(folder)
+        for relative, content in sorted(parsed.assets.items()):
+            self.storage.write(folder + relative, content)
+        document_json = json.dumps(parsed.document.to_json(), ensure_ascii=False, indent=2) + "\n"
+        self.storage.write(folder + JSON_NAME, document_json.encode("utf-8"))
+
+        result = ParseResultData(
+            case_id=case_id,
+            file=path,
+            file_uri=self.storage.uri(path),
+            output_uri=self.storage.uri(folder + JSON_NAME),
+            sha256=parsed.document.sha256,
+            parsed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            document=parsed.document,
+        )
+        self.results.save(result)
+        return result

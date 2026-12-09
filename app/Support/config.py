@@ -1,4 +1,4 @@
-"""Application settings, read once from the environment (Laravel: config/*.php)."""
+"""Application settings, read once from the environment and .env (Laravel: config/*.php)."""
 from __future__ import annotations
 
 import os
@@ -8,58 +8,20 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[2]          # the project folder (app/Support/config.py)
 
-DEFAULT_MODELS = {
-    "fake": "fake",
-    "replay": "replay",
-    "gemini": "gemini-2.5-pro",
-    "anthropic": "claude-opus-5-5",
-}
-
 
 @dataclass(frozen=True)
 class Settings:
-    # Which AI provider every agent uses unless the agent names its own:
-    # "fake", "gemini" or "anthropic".
-    ai_provider: str
-    ai_model: str
-    temperature: float
-    # Output token limits per agent. On Gemini 2.5 and Claude, thinking counts against them.
-    assessment_max_tokens: int   # bench: per evidence part (bench_findings)
-    verdict_max_tokens: int      # bench: the verdict call (bench_verdict)
-    # Prices per million tokens, for the cost shown per run (0 = no cost shown).
-    price_input_per_mtok: float
-    price_output_per_mtok: float
-
-    # Google Cloud (Gemini, and Claude when anthropic_platform is "vertex")
-    gcp_project: str
-    gemini_location: str
-    anthropic_platform: str  # "vertex" (Claude on Vertex AI) or "api" (Anthropic API key)
-    anthropic_region: str
-
-    # Database: "memory" (default, nothing stored), "sqlite" (local file) or "bigquery".
-    db_driver: str
-    db_path: Path  # SQLite file
-    bq_dataset: str  # "dataset" in gcp_project, or "project.dataset"
-
-    storage_root: Path
-    # Word to PDF engine: auto | libreoffice | python | builtin (app/Domain/Evidence/Services/docx_converter.py).
-    docx_engine: str
-    # Evidence of the bench cases (app/Domain/Bench/), one folder per case reference.
-    bench_evidences_root: Path
-    # Splitting evidence into parts the model reads well (see app/Domain/Evidence/Services/evidence_splitter.py).
-    pdf_max_pages: int
-    pdf_max_mb: float
-    pdf_overlap_pages: int
-    evidence_max_tokens: int
-    # Brand on the report and dashboard; the logo file is never committed (see app/Support/branding.py).
-    brand_name: str
-    brand_logo: Path
-    prompts_root: Path
-    fixtures_root: Path
-    # Record real answers (KCT_AI_RECORD=<name>) and replay them (KCT_AI_PROVIDER=replay, KCT_AI_REPLAY=<name>).
-    ai_record: str
-    ai_replay: str
-    recordings_root: Path
+    storage_root: Path            # logs, and the evidence folder when evidence_driver is "local"
+    # Where evidence PDFs are read from and the JSON is written to: "local" or "gcs".
+    evidence_driver: str
+    local_evidence_root: Path     # evidence_driver "local": a folder
+    bucket: str                   # evidence_driver "gcs": the bucket name (without gs://)
+    # Where every parse result is recorded: "memory" (nothing kept) or "bigquery".
+    results_driver: str
+    gcp_project: str              # empty: the project of the Google login
+    bq_dataset: str
+    bq_table: str
+    bq_location: str
 
     @property
     def logs_dir(self) -> Path:
@@ -69,80 +31,37 @@ class Settings:
 def load_env_file(path: Path | None = None) -> None:
     """Read KEY=VALUE lines from .env into the environment (no python-dotenv needed).
 
-    Variables already set in the environment win, so a notebook cell or the
-    shell can override .env. KCT_ENV_FILE picks another file; empty disables it.
+    Variables already set win, so a notebook cell or the shell can override .env.
+    KCT_ENV_FILE picks another file; empty disables it.
     """
     if path is None:
-        name = os.environ.get("KCT_ENV_FILE", str(BASE / ".env"))
-        if not name:
-            return
-        path = Path(name)
-    if not path.is_file():
+        path = Path(os.environ.get("KCT_ENV_FILE", str(BASE / ".env")))
+    if not path.is_file():          # also when KCT_ENV_FILE is empty: Path("") is the folder "."
         return
     for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if line.startswith("export "):
-            line = line[len("export "):]
-        if not line or line.startswith("#") or "=" not in line:
+        line = line.strip().removeprefix("export ")
+        if line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
         value = value.strip().strip('"').strip("'")
-        if value:
-            os.environ.setdefault(key.strip(), value)
-
-
-@lru_cache(maxsize=1)
-def detected_gcp_project() -> str:
-    """The Google Cloud project of the current login, when KCT_PROJECT_ID is not set.
-
-    google.auth finds it as gcloud does: GOOGLE_CLOUD_PROJECT, the application-default
-    login, the gcloud config, or the Workbench's own project. Empty when none is found.
-    """
-    try:
-        import google.auth
-
-        _, project = google.auth.default()
-        return project or ""
-    except Exception:
-        return ""
+        if not value:
+            continue
+        os.environ.setdefault(key.strip(), value)
 
 
 @lru_cache(maxsize=1)
 def settings() -> Settings:
     load_env_file()
-    provider = os.environ.get("KCT_AI_PROVIDER", "gemini").lower()
-    if provider not in DEFAULT_MODELS:
-        raise ValueError(f"KCT_AI_PROVIDER must be one of {sorted(DEFAULT_MODELS)}, got {provider!r}")
-
-    storage_root = Path(os.environ.get("KCT_STORAGE_ROOT", BASE / "storage"))
-
+    env = os.environ.get
+    storage_root = Path(env("KCT_STORAGE_ROOT", BASE / "storage"))
     return Settings(
-        ai_provider=provider,
-        ai_model=os.environ.get("KCT_AI_MODEL") or DEFAULT_MODELS[provider],
-        temperature=float(os.environ.get("KCT_TEMPERATURE", "0")),
-        assessment_max_tokens=int(os.environ.get("KCT_ASSESSMENT_MAX_TOKENS", "32768")),
-        verdict_max_tokens=int(os.environ.get("KCT_VERDICT_MAX_TOKENS", "32768")),
-        price_input_per_mtok=float(os.environ.get("KCT_PRICE_INPUT_PER_MTOK", "0")),
-        price_output_per_mtok=float(os.environ.get("KCT_PRICE_OUTPUT_PER_MTOK", "0")),
-        gcp_project=os.environ.get("KCT_PROJECT_ID", ""),
-        gemini_location=os.environ.get("KCT_LOCATION", "europe-west4"),
-        anthropic_platform=os.environ.get("KCT_ANTHROPIC_PLATFORM", "vertex").lower(),
-        anthropic_region=os.environ.get("KCT_ANTHROPIC_REGION", "europe-west1"),
-        db_driver=os.environ.get("KCT_DB_DRIVER", "memory").lower(),
-        db_path=Path(os.environ.get("KCT_DB_PATH", storage_root / "database.sqlite")),
-        bq_dataset=os.environ.get("KCT_BQ_DATASET", ""),
         storage_root=storage_root,
-        docx_engine=os.environ.get("KCT_DOCX_ENGINE", "auto").lower(),
-        bench_evidences_root=Path(os.environ.get("KCT_BENCH_EVIDENCES_ROOT", storage_root / "bench" / "evidences")),
-        pdf_max_pages=int(os.environ.get("KCT_PDF_MAX_PAGES", "50")),
-        pdf_max_mb=float(os.environ.get("KCT_PDF_MAX_MB", "20")),
-        pdf_overlap_pages=int(os.environ.get("KCT_PDF_OVERLAP_PAGES", "2")),
-        evidence_max_tokens=int(os.environ.get("KCT_EVIDENCE_MAX_TOKENS", "300000")),
-        brand_name=os.environ.get("KCT_BRAND_NAME", "ING"),
-        brand_logo=Path(os.environ.get("KCT_BRAND_LOGO", BASE / "branding" / "logo.png")),
-        prompts_root=Path(os.environ.get("KCT_PROMPTS_ROOT", BASE / "prompts")),
-        fixtures_root=Path(os.environ.get("KCT_FIXTURES_ROOT", BASE / "tests" / "fixtures" / "fake_ai")),
-        ai_record=os.environ.get("KCT_AI_RECORD", ""),
-        ai_replay=os.environ.get("KCT_AI_REPLAY", "demo"),
-        recordings_root=Path(os.environ.get("KCT_RECORDINGS_ROOT", BASE / "demo" / "recordings")),
+        evidence_driver=env("KCT_EVIDENCE_DRIVER", "local").lower(),
+        local_evidence_root=Path(env("KCT_LOCAL_EVIDENCE_ROOT", storage_root / "evidence")),
+        bucket=env("KCT_BUCKET", "").removeprefix("gs://").strip("/"),
+        results_driver=env("KCT_RESULTS_DRIVER", "memory").lower(),
+        gcp_project=env("KCT_PROJECT_ID", ""),
+        bq_dataset=env("KCT_BQ_DATASET", ""),
+        bq_table=env("KCT_BQ_TABLE", "evidences"),
+        bq_location=env("KCT_BQ_LOCATION", "EU"),
     )

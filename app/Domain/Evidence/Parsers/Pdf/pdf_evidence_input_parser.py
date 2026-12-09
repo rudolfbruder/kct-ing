@@ -1,97 +1,362 @@
-"""PdfEvidenceInputParser: a PDF into StructuredDocumentData, without AI and without packages.
+"""PdfEvidenceInputParser: turns a PDF into StructuredDocumentData. No AI is used.
 
     parsed = PdfEvidenceInputParser().parse(pdf_bytes, "EV-07.pdf")
-    parsed.document          StructuredDocumentData (app/Domain/Evidence/Data/structured_document.py)
-    parsed.assets            {"images/p4_1.png": bytes, "attachments/1_x.pdf": bytes, ...}
+    parsed.document     the JSON, as StructuredDocumentData
+    parsed.assets       files the JSON points to: {"images/p3_1.png": bytes, ...}
 
-The order of the parse_* methods is fixed by EvidenceInputParser.parse(); each method here
-runs one step class from Steps/ on the shared PdfParseContext. To change how one thing is
-read (tables, headings, ...), change its step; to add one, add a step and a method to the
-contract (Contracts/evidence_input_parser.py) and to every parser.
+pdfplumber reads the pages (text lines, tables, pictures, links). pypdf reads the rest
+(bookmarks, form fields, embedded files, picture bytes). This class only decides what each
+line is and puts the blocks into sections.
 
-Reading the page itself (letters with position, size and font; lines; pictures; bookmarks;
-embedded files) is pdf_layout.py, built on app/Support/Pdf/pdf_lite.py.
+Known limits: tables without drawn borders come out as paragraphs, a table that runs over
+two pages is two tables, and lists stay paragraphs.
 """
 from __future__ import annotations
 
 import hashlib
+import io
+from collections import Counter
+from pathlib import Path
+from typing import Dict, List, NamedTuple, Optional
+
+import pdfplumber
+from pypdf import PdfReader
 
 from app.Domain.Evidence.Contracts.evidence_input_parser import EvidenceInputParser
-from app.Domain.Evidence.Data.structured_document import PageData, ParsedEvidence, StructuredDocumentData
-from app.Domain.Evidence.Parsers.Pdf.pdf_layout import read_layout
-from app.Domain.Evidence.Parsers.Pdf.pdf_parse_context import PdfParseContext
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_attachments import ParseAttachments
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_headings import ParseHeadings
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_form_fields import ParseFormFields
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_images import ParseImages
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_links import ParseLinks
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_lists import ParseLists
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_metadata import ParseMetadata
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_paragraphs import ParseParagraphs
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_repeated_lines import ParseRepeatedLines
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_sections import ParseSections
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_tables import ParseTables
+from app.Domain.Evidence.Data.structured_document import (
+    AttachmentData, BlockData, FormFieldData, ImageBlockData, LinkData, OutlineEntryData, PageData, ParsedEvidence,
+    SectionData, StructuredDocumentData, TableBlockData, TextBlockData)
+from app.Domain.Evidence.Exceptions import InvalidEvidenceError
+from app.Support.text import slug, unique
 
-PARSER = "kct-pdf-structure/1"
+HEADING_SIZE = 1.15          # a heading is at least 15% bigger than the body text
+HEADING_MAX_LENGTH = 100     # a longer bold line is a bold paragraph, not a heading
+PARAGRAPH_GAP = 0.8          # a gap bigger than 0.8 x the letter size starts a new paragraph
+MAX_DEPTH = 3                # how deep we follow PDFs embedded in PDFs
+FORM_FIELD_TYPES = {"/Tx": "text", "/Btn": "button", "/Ch": "choice", "/Sig": "signature"}
+
+
+class SectionStart(NamedTuple):
+    """Where a section begins: a page, and how far down that page."""
+    page: int
+    top: float
+    title: str
+    level: int
 
 
 class PdfEvidenceInputParser(EvidenceInputParser):
     extensions = (".pdf",)
 
-    def parse_nested(self, data: bytes, file_name: str, prefix: str, depth: int) -> ParsedEvidence:
-        """A PDF inside a PDF: the same steps, its files under `prefix`."""
-        context = self.start(data, file_name)
-        context.prefix, context.depth = prefix, depth
-        return self.run(context)
+    def parse(self, data: bytes, file_name: str) -> ParsedEvidence:
+        return self._parse(data, Path(file_name).name, folder="", depth=0)
 
-    def start(self, data: bytes, file_name: str) -> PdfParseContext:
-        return PdfParseContext(data=data, name=file_name, layout=read_layout(data))
+    def _parse(self, data: bytes, name: str, folder: str, depth: int) -> ParsedEvidence:
+        # `folder` puts the files of an embedded PDF in their own folder, so names never clash.
+        try:
+            reader = PdfReader(io.BytesIO(data))
+            pdf = pdfplumber.open(io.BytesIO(data))
+        except Exception as exc:
+            raise InvalidEvidenceError(f"{name}: not a readable PDF ({exc})") from exc
 
-    def parse_metadata(self, context: PdfParseContext) -> None:
-        ParseMetadata().handle(context)
+        assets: Dict[str, bytes] = {}
+        warnings: List[str] = []
 
-    def parse_repeated_content(self, context: PdfParseContext) -> None:
-        ParseRepeatedLines().handle(context)
+        with pdf:
+            body_size = self._body_size(pdf)
+            pages = [self._page(page, reader, body_size, folder, assets) for page in pdf.pages]
 
-    def parse_images(self, context: PdfParseContext) -> None:
-        ParseImages().handle(context)
+        for page in pages:
+            if page.scanned:
+                warnings.append(f"page {page.number}: no text, only a picture (a scan?)")
 
-    def parse_tables(self, context: PdfParseContext) -> None:
-        ParseTables().handle(context)
+        bookmarks = self._bookmarks(reader)
+        sections_from, starts = self._section_starts(bookmarks, pages)
+        attachments = self._attachments(reader, folder, depth, assets, warnings)
 
-    def parse_headings(self, context: PdfParseContext) -> None:
-        ParseHeadings().handle(context)
-
-    def parse_lists(self, context: PdfParseContext) -> None:
-        ParseLists().handle(context)
-
-    def parse_paragraphs(self, context: PdfParseContext) -> None:
-        ParseParagraphs().handle(context)
-
-    def parse_sections(self, context: PdfParseContext) -> None:
-        ParseSections().handle(context)
-
-    def parse_links(self, context: PdfParseContext) -> None:
-        ParseLinks().handle(context)
-
-    def parse_form_fields(self, context: PdfParseContext) -> None:
-        ParseFormFields().handle(context)
-
-    def parse_attachments(self, context: PdfParseContext) -> None:
-        ParseAttachments(self.parse_nested).handle(context)
-
-    def finish(self, context: PdfParseContext) -> ParsedEvidence:
-        for number in sorted(context.scanned):
-            context.warnings.append(f"page {number}: no text layer (a scan or a picture); its text is only in the picture")
-        pages = [PageData(number=p.number, width=p.width, height=p.height, words=len(p.words), images=len(p.images),
-                          text_layer=p.number in context.with_text, scanned=p.number in context.scanned)
-                 for p in context.layout.pages]
         document = StructuredDocumentData(
-            parser=PARSER, file=context.name, kind="pdf", sha256=hashlib.sha256(context.data).hexdigest(),
-            size_bytes=len(context.data), page_count=len(context.layout.pages), text_layer=bool(context.with_text),
-            scanned_pages=sorted(context.scanned), metadata=context.metadata, outline=context.outline,
-            sections_from=context.sections_from, pages=pages, repeated_lines=context.repeated_lines,
-            repeated_images=context.repeated_images, sections=context.sections, links=context.links,
-            form_fields=context.form_fields, attachments=context.attachments,
-            warnings=context.warnings)
-        return ParsedEvidence(document=document, assets=context.assets)
+            file=name,
+            sha256=hashlib.sha256(data).hexdigest(),
+            page_count=len(pages),
+            metadata=self._metadata(reader),
+            outline=[OutlineEntryData(title=b.title, level=b.level, page=b.page or None) for b in bookmarks],
+            sections_from=sections_from,
+            sections=self._sections(starts, pages, sections_from),
+            pages=pages,
+            form_fields=self._form_fields(reader),
+            attachments=attachments,
+            warnings=warnings,
+        )
+        return ParsedEvidence(document=document, assets=assets)
+
+    # --- One page ------------------------------------------------------------------------------
+
+    def _page(self, page, reader: PdfReader, body_size: float, folder: str, assets: Dict[str, bytes]) -> PageData:
+        # Tables are read first and cut out of the page, so their text is not read again as paragraphs.
+        tables = page.find_tables()
+        text_page = page
+        for table in tables:
+            text_page = text_page.outside_bbox(table.bbox)
+
+        blocks: List[BlockData] = []
+        blocks += [self._table(table) for table in tables]
+        blocks += self._text_blocks(text_page.extract_text_lines(return_chars=True), body_size)
+        blocks += self._images(page, reader, folder, assets)
+
+        # Reading order is top to bottom; ids are given after sorting: p3.b2 = page 3, block 2.
+        blocks.sort(key=lambda block: block.bbox[1])
+        for index, block in enumerate(blocks, 1):
+            block.id = f"p{page.page_number}.b{index}"
+
+        return PageData(number=page.page_number, width=round(page.width, 1), height=round(page.height, 1),
+                        scanned=self._is_scan(page, blocks), blocks=blocks, links=self._links(page))
+
+    @staticmethod
+    def _table(table) -> TableBlockData:
+        rows = []
+        for row in table.extract():
+            rows.append([" ".join((cell or "").split()) for cell in row])
+        return TableBlockData(id="", rows=rows, bbox=_round(table.bbox))
+
+    def _text_blocks(self, lines: List[dict], body_size: float) -> List[TextBlockData]:
+        # A heading stands alone. Other lines are joined into a paragraph until a bigger gap.
+        blocks: List[TextBlockData] = []
+        paragraph: List[dict] = []
+        for line in lines:
+            level = self._heading_level(line, body_size)
+            if level:
+                blocks += _paragraph(paragraph)
+                paragraph = []
+                blocks.append(TextBlockData(id="", type="heading", text=line["text"], level=level,
+                                            bbox=_round(_bbox(line))))
+                continue
+            if paragraph and line["top"] - paragraph[-1]["bottom"] > PARAGRAPH_GAP * _letter_size(line):
+                blocks += _paragraph(paragraph)
+                paragraph = []
+            paragraph.append(line)
+        blocks += _paragraph(paragraph)
+        return blocks
+
+    @staticmethod
+    def _heading_level(line: dict, body_size: float) -> Optional[int]:
+        # Much bigger text is level 1, bigger text level 2, a short line all in bold level 3.
+        size = _letter_size(line)
+        if size >= body_size * HEADING_SIZE * HEADING_SIZE:
+            return 1
+        if size >= body_size * HEADING_SIZE:
+            return 2
+        if not _all_bold(line):
+            return None
+        text = line["text"]
+        if len(text) > HEADING_MAX_LENGTH or text.endswith((":", ".", ",")):
+            return None
+        return 3
+
+    @staticmethod
+    def _body_size(pdf) -> float:
+        # The letter size used most in the document is the size of normal text.
+        sizes = Counter(round(char["size"]) for page in pdf.pages for char in page.chars)
+        if not sizes:
+            return 10.0
+        return sizes.most_common(1)[0][0]
+
+    @staticmethod
+    def _images(page, reader: PdfReader, folder: str, assets: Dict[str, bytes]) -> List[ImageBlockData]:
+        # pdfplumber knows where a picture is, pypdf has its bytes; both use the same name for it.
+        try:
+            pictures = {Path(image.name).stem: image for image in reader.pages[page.page_number - 1].images}
+        except Exception:
+            pictures = {}    # pictures pypdf cannot decode are listed without a file
+
+        blocks = []
+        for number, image in enumerate(page.images, 1):
+            box = _round(_bbox(image))
+            picture = pictures.get(image.get("name", ""))
+            if picture is None:
+                blocks.append(ImageBlockData(id="", file=None, bbox=box))
+                continue
+            file = f"{folder}images/p{page.page_number}_{number}{Path(picture.name).suffix}"
+            assets[file] = picture.data
+            blocks.append(ImageBlockData(id="", file=file, bbox=box))
+        return blocks
+
+    @staticmethod
+    def _is_scan(page, blocks: List[BlockData]) -> bool:
+        # A scan is a picture over half the page with no text on it. A header or footer may still be around it.
+        for block in blocks:
+            if block.type != "image" or _area(block.bbox) <= page.width * page.height / 2:
+                continue
+            if not (page.within_bbox(block.bbox).extract_text() or "").strip():
+                return True
+        return False
+
+    @staticmethod
+    def _links(page) -> List[LinkData]:
+        links = []
+        for link in page.hyperlinks:
+            if not link.get("uri"):
+                continue
+            text = page.within_bbox(_bbox(link)).extract_text() or ""
+            links.append(LinkData(uri=link["uri"], text=text.strip(), bbox=_round(_bbox(link))))
+        return links
+
+    # --- Sections ------------------------------------------------------------------------------
+
+    @staticmethod
+    def _bookmarks(reader: PdfReader) -> List[SectionStart]:
+        # Bookmarks are nested lists in pypdf; a list inside the list holds the children of the item before it.
+        found: List[SectionStart] = []
+
+        def walk(items, level: int) -> None:
+            for item in items:
+                if isinstance(item, list):
+                    walk(item, level + 1)
+                    continue
+                found.append(bookmark(item, level))
+
+        def bookmark(item, level: int) -> SectionStart:
+            title = str(item.title).strip()
+            index = reader.get_destination_page_number(item)
+            if index is None or index < 0:
+                return SectionStart(page=0, top=0.0, title=title, level=level)    # points nowhere
+            if item.top is None:
+                return SectionStart(page=index + 1, top=0.0, title=title, level=level)
+            # PDF counts from the bottom of the page, pdfplumber from the top.
+            top = float(reader.pages[index].mediabox.height) - float(item.top)
+            return SectionStart(page=index + 1, top=top, title=title, level=level)
+
+        try:
+            walk(reader.outline, 1)
+        except Exception:
+            return []
+        return found
+
+    @staticmethod
+    def _section_starts(bookmarks: List[SectionStart], pages: List[PageData]):
+        # Bookmarks are the author's own sections, so they win. Without them, headings; without those, pages.
+        starts = [b for b in bookmarks if b.page]
+        if starts:
+            return "bookmarks", sorted(starts)
+
+        starts = [SectionStart(page.number, block.bbox[1], block.text, block.level)
+                  for page in pages for block in page.blocks if block.type == "heading"]
+        if starts:
+            return "headings", starts
+
+        return "pages", [SectionStart(page.number, 0.0, f"Page {page.number}", 1) for page in pages]
+
+    @staticmethod
+    def _sections(starts: List[SectionStart], pages: List[PageData], sections_from: str) -> Dict[str, SectionData]:
+        # Each block belongs to the last section that starts above it. Blocks before the first section
+        # go to "front_matter".
+        used: Dict[str, int] = {}
+        keys = []
+        for start in starts:
+            key = f"page_{start.page}" if sections_from == "pages" else slug(start.title)
+            keys.append(unique(key, used))
+
+        sections = {key: SectionData(title=start.title, level=start.level, page=start.page, blocks=[])
+                    for key, start in zip(keys, starts)}
+        front_matter: List[str] = []
+
+        for page in pages:
+            for block in page.blocks:
+                key = _section_of(keys, starts, page.number, block.bbox[1])
+                if key is None:
+                    front_matter.append(block.id)
+                    continue
+                sections[key].blocks.append(block.id)
+
+        if not front_matter:
+            return sections
+        front = SectionData(title="Front matter", level=0, page=1, blocks=front_matter)
+        return {"front_matter": front, **sections}
+
+    # --- The rest of the document --------------------------------------------------------------
+
+    @staticmethod
+    def _metadata(reader: PdfReader) -> Dict[str, str]:
+        # "/Author" becomes "author"; empty and non-text values are left out.
+        metadata = {}
+        for key, value in (reader.metadata or {}).items():
+            if isinstance(value, str) and value.strip():
+                metadata[key.lstrip("/").lower()] = value.strip()
+        return metadata
+
+    @staticmethod
+    def _form_fields(reader: PdfReader) -> List[FormFieldData]:
+        fields = []
+        for name, field in (reader.get_fields() or {}).items():
+            value = field.get("/V")
+            if value is not None:
+                value = str(value).lstrip("/")      # a ticked box is "/Yes" in the PDF
+            fields.append(FormFieldData(name=name, type=FORM_FIELD_TYPES.get(field.get("/FT"), "other"), value=value))
+        return fields
+
+    def _attachments(self, reader: PdfReader, folder: str, depth: int, assets: Dict[str, bytes],
+                     warnings: List[str]) -> List[AttachmentData]:
+        # Every embedded file is saved. An embedded PDF is also parsed, the same way as its parent.
+        attachments = []
+        for number, item in enumerate(reader.attachment_list, 1):
+            name, data = str(item.name), bytes(item.content or b"")
+            file = f"{folder}attachments/{number}_{name}"
+            assets[file] = data
+            document = None
+            if name.lower().endswith(".pdf") and depth < MAX_DEPTH:
+                document = self._embedded(data, name, f"{folder}attachments/{number}_{Path(name).stem}/",
+                                          depth, assets, warnings)
+            attachments.append(AttachmentData(name=name, file=file, size_bytes=len(data), document=document))
+        return attachments
+
+    def _embedded(self, data: bytes, name: str, folder: str, depth: int, assets: Dict[str, bytes],
+                  warnings: List[str]) -> Optional[StructuredDocumentData]:
+        # A broken embedded PDF is a warning, not a failure of the whole file.
+        try:
+            parsed = self._parse(data, name, folder, depth + 1)
+        except InvalidEvidenceError as exc:
+            warnings.append(f"embedded file {name}: {exc}")
+            return None
+        assets.update(parsed.assets)
+        return parsed.document
+
+
+def _paragraph(lines: List[dict]) -> List[TextBlockData]:
+    """The lines as one paragraph block; nothing when there are no lines."""
+    if not lines:
+        return []
+    box = (min(line["x0"] for line in lines), lines[0]["top"], max(line["x1"] for line in lines), lines[-1]["bottom"])
+    text = "\n".join(line["text"] for line in lines)
+    return [TextBlockData(id="", type="paragraph", text=text, bbox=_round(box))]
+
+
+def _section_of(keys: List[str], starts: List[SectionStart], page: int, top: float) -> Optional[str]:
+    """The key of the last section that starts at or above this place on the page."""
+    found = None
+    for key, start in zip(keys, starts):
+        if (start.page, start.top) > (page, top + 0.5):    # 0.5: a heading starts its own section
+            break
+        found = key
+    return found
+
+
+def _letter_size(line: dict) -> float:
+    sizes = [char["size"] for char in line["chars"] if char["text"].strip()]
+    if not sizes:
+        return 0.0
+    return round(max(sizes))
+
+
+def _all_bold(line: dict) -> bool:
+    letters = [char for char in line["chars"] if char["text"].strip()]
+    return bool(letters) and all("bold" in char["fontname"].lower() for char in letters)
+
+
+def _bbox(item: dict):
+    return item["x0"], item["top"], item["x1"], item["bottom"]
+
+
+def _round(box) -> List[float]:
+    return [round(float(value), 1) for value in box]
+
+
+def _area(box: List[float]) -> float:
+    return (box[2] - box[0]) * (box[3] - box[1])

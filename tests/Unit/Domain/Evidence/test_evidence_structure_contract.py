@@ -10,10 +10,10 @@ from tests.support import ROOT
 
 class EvidenceStructureContractTest(unittest.TestCase):
     def test_json_schema_file_is_up_to_date(self) -> None:
-        path = ROOT / "docs" / "contracts" / "evidence_structure.v1.json"
+        path = ROOT / "docs" / "contracts" / "evidence_structure.v2.json"
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")),
                          StructuredDocumentData.model_json_schema(by_alias=True),
-                         "StructuredDocumentData changed: regenerate docs/contracts/evidence_structure.v1.json "
+                         "StructuredDocumentData changed: regenerate docs/contracts/evidence_structure.v2.json "
                          "(see docs/contracts/README.md)")
 
 

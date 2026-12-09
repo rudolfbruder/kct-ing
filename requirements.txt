@@ -1,33 +1,13 @@
-# Versions the code was tested with. On the ING workbench, check what is
-# already installed (pip list) before installing anything.
-fastapi==0.128.8
-uvicorn==0.39.0
+# Runtime
 pydantic==2.13.5
-# Needed by FastAPI to accept file uploads (evidence upload, POST /api/v1/evidence/parse)
-python-multipart==0.0.20
+pdfplumber==0.11.11            # reads the PDF: text with font and size, tables, pictures, links (brings pdfminer.six, pypdfium2, Pillow)
+pypdf==7.0.0                   # bookmarks, form fields, embedded files, picture bytes
+google-cloud-storage==3.9.0    # KCT_EVIDENCE_DRIVER=gcs
+google-cloud-bigquery==3.41.0  # KCT_RESULTS_DRIVER=bigquery
+ipywidgets==8.1.9              # the app in the notebook
+fastapi==0.128.8               # the API
+uvicorn==0.39.0
 
-# Only the provider you use needs to be installed:
-google-genai==1.47.0          # KCT_AI_PROVIDER=gemini
-anthropic[vertex]==0.125.0    # KCT_AI_PROVIDER=anthropic
-
-# Evidence .docx to PDF (app/Domain/Evidence/Services/docx_converter.py; a builtin engine works without them)
-python-docx==1.2.0
-reportlab==5.1.0
-# Evidence Excel to text (app/Domain/Evidence/Services/excel_converter.py)
-openpyxl==3.1.5
-# Evidence Outlook emails .msg (app/Domain/Evidence/Services/msg_converter.py). GPL-3.0 licensed.
-extract-msg==0.58.2
-# Splitting large evidence PDFs into parts
-pypdf==7.0.0
-# The clickable apps in Jupyter (BenchApp, StructureApp)
-ipywidgets==8.1.9
-
-# Only the storage you use needs to be installed:
-google-cloud-bigquery==3.41.0 # KCT_DB_DRIVER=bigquery
-
-# Tests only (fastapi.testclient)
-httpx==0.28.1
-
-# Checking that every notebook runs (scripts/run_notebooks.py)
-# nbclient
-# ipykernel
+# Tests only
+httpx==0.28.1                  # fastapi's TestClient
+reportlab==5.1.0               # writes the sample PDF of the tests

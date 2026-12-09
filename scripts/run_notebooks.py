@@ -1,12 +1,10 @@
 """Run every notebook in order: the check before tagging or pushing a release.
 
     python scripts/run_notebooks.py            all notebooks in notebooks/, in order
-    python scripts/run_notebooks.py 02 03      only the notebooks starting with these numbers
+    python scripts/run_notebooks.py 01         only the notebooks starting with these numbers
 
-Runs in a new temporary storage folder with the fake AI and SQLite: your storage, database and
-.env are not used, nothing is sent to an AI and nothing costs money. Notebooks run one after
-the other on the same storage, as in a demo. Outputs are
-never written back into the notebooks.
+Runs on a new temporary local folder with results in memory: your .env, bucket and BigQuery
+are not used. Outputs are never written back into the notebooks.
 
 Needs nbclient and ipykernel (pip install nbclient ipykernel). Exit code 1 when a notebook fails.
 """
@@ -37,7 +35,7 @@ def main(prefixes: list) -> int:
     storage = Path(tempfile.mkdtemp(prefix="kct-notebooks-"))
     for key in [k for k in os.environ if k.startswith("KCT_")]:
         del os.environ[key]                       # never your own settings
-    os.environ.update(KCT_ENV_FILE="", KCT_AI_PROVIDER="fake", KCT_DB_DRIVER="sqlite",
+    os.environ.update(KCT_ENV_FILE="", KCT_EVIDENCE_DRIVER="local", KCT_RESULTS_DRIVER="memory",
                       KCT_STORAGE_ROOT=str(storage), PYTHONUTF8="1")
     # The notebooks' kernel starts "python": make that the Python running this script (with the packages).
     os.environ["PATH"] = str(Path(sys.executable).parent) + os.pathsep + os.environ.get("PATH", "")

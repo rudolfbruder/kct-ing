@@ -1,0 +1,438 @@
+{
+  "$defs": {
+    "AttachmentData": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "size_bytes": {
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "document": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructuredDocumentData"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "file",
+        "size_bytes",
+        "document"
+      ],
+      "title": "AttachmentData",
+      "type": "object"
+    },
+    "FormFieldData": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "value"
+      ],
+      "title": "FormFieldData",
+      "type": "object"
+    },
+    "ImageBlockData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "image",
+          "default": "image",
+          "title": "Type",
+          "type": "string"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "File"
+        },
+        "bbox": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Bbox",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "file",
+        "bbox"
+      ],
+      "title": "ImageBlockData",
+      "type": "object"
+    },
+    "LinkData": {
+      "additionalProperties": false,
+      "properties": {
+        "uri": {
+          "title": "Uri",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "bbox": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Bbox",
+          "type": "array"
+        }
+      },
+      "required": [
+        "uri",
+        "text",
+        "bbox"
+      ],
+      "title": "LinkData",
+      "type": "object"
+    },
+    "OutlineEntryData": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "level": {
+          "title": "Level",
+          "type": "integer"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Page"
+        }
+      },
+      "required": [
+        "title",
+        "level",
+        "page"
+      ],
+      "title": "OutlineEntryData",
+      "type": "object"
+    },
+    "PageData": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "title": "Number",
+          "type": "integer"
+        },
+        "width": {
+          "title": "Width",
+          "type": "number"
+        },
+        "height": {
+          "title": "Height",
+          "type": "number"
+        },
+        "scanned": {
+          "title": "Scanned",
+          "type": "boolean"
+        },
+        "blocks": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TextBlockData"
+              },
+              {
+                "$ref": "#/$defs/TableBlockData"
+              },
+              {
+                "$ref": "#/$defs/ImageBlockData"
+              }
+            ]
+          },
+          "title": "Blocks",
+          "type": "array"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/LinkData"
+          },
+          "title": "Links",
+          "type": "array"
+        }
+      },
+      "required": [
+        "number",
+        "width",
+        "height",
+        "scanned",
+        "blocks",
+        "links"
+      ],
+      "title": "PageData",
+      "type": "object"
+    },
+    "SectionData": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "level": {
+          "title": "Level",
+          "type": "integer"
+        },
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "blocks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "level",
+        "page",
+        "blocks"
+      ],
+      "title": "SectionData",
+      "type": "object"
+    },
+    "StructuredDocumentData": {
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "default": "kct.evidence-structure/2",
+          "title": "Schema",
+          "type": "string"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "page_count": {
+          "title": "Page Count",
+          "type": "integer"
+        },
+        "metadata": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Metadata",
+          "type": "object"
+        },
+        "outline": {
+          "items": {
+            "$ref": "#/$defs/OutlineEntryData"
+          },
+          "title": "Outline",
+          "type": "array"
+        },
+        "sections_from": {
+          "enum": [
+            "bookmarks",
+            "headings",
+            "pages"
+          ],
+          "title": "Sections From",
+          "type": "string"
+        },
+        "sections": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SectionData"
+          },
+          "title": "Sections",
+          "type": "object"
+        },
+        "pages": {
+          "items": {
+            "$ref": "#/$defs/PageData"
+          },
+          "title": "Pages",
+          "type": "array"
+        },
+        "form_fields": {
+          "items": {
+            "$ref": "#/$defs/FormFieldData"
+          },
+          "title": "Form Fields",
+          "type": "array"
+        },
+        "attachments": {
+          "items": {
+            "$ref": "#/$defs/AttachmentData"
+          },
+          "title": "Attachments",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "file",
+        "sha256",
+        "page_count",
+        "metadata",
+        "outline",
+        "sections_from",
+        "sections",
+        "pages",
+        "form_fields",
+        "attachments",
+        "warnings"
+      ],
+      "title": "StructuredDocumentData",
+      "type": "object"
+    },
+    "TableBlockData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "table",
+          "default": "table",
+          "title": "Type",
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "bbox": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Bbox",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "rows",
+        "bbox"
+      ],
+      "title": "TableBlockData",
+      "type": "object"
+    },
+    "TextBlockData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "heading",
+            "paragraph"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Level"
+        },
+        "bbox": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Bbox",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "text",
+        "bbox"
+      ],
+      "title": "TextBlockData",
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/StructuredDocumentData"
+}

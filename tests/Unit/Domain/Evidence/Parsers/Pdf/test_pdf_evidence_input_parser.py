@@ -1,196 +1,111 @@
-"""PdfEvidenceInputParser on the fake evidence PDF (StructuredPdfFactory): every part of the JSON."""
+"""PdfEvidenceInputParser on the sample PDF (tests/sample_pdf.py)."""
 from __future__ import annotations
-import importlib.util
+
 import json
-import sys
 import unittest
-from types import SimpleNamespace
-from pathlib import Path
-from unittest import mock
-from factories.pdf_factory import save_bytes
-from factories.structured_pdf_factory import (ACTIONS, APPROVED_BOX, CHECKS, EXPORT_HEADER, EXPORT_ROWS, FORM_FIELDS,
-                                              GRID_HEADER, GRID_ROWS, SIGN_OFF, TICKET, TICKET_URL,
-                                              StructuredPdfFactory)
-from app.Support.Pdf.simple_pdf import SimplePdf
+
 from app.Domain.Evidence.Data.structured_document import SCHEMA
+from app.Domain.Evidence.Exceptions import InvalidEvidenceError
 from app.Domain.Evidence.Parsers.Pdf.pdf_evidence_input_parser import PdfEvidenceInputParser
-from app.Domain.Evidence.Parsers.Pdf.Steps.parse_lists import marker_of
-from app.Domain.Evidence.Parsers.Pdf.Tables.table_rules import has_header
-from app.Providers import evidence_service_provider
-from app.Support.text import slug
-HAS_WIDGETS = importlib.util.find_spec("ipywidgets") is not None
-
-def parse(data: bytes, name: str):
-    """The parser's result, with the document as the JSON dict."""
-    result = PdfEvidenceInputParser().parse(data, name)
-    return SimpleNamespace(document=result.document.to_json(), assets=result.assets)
-
-def domain(root: Path):
-    return evidence_service_provider.register(SimpleNamespace(docx_engine="auto", storage_root=root))
-
-def blocks(document: dict, kind: str = None) -> list:
-    found = [b for s in document["sections"].values() for b in s["blocks"]]
-    return [b for b in found if kind is None or b["type"] == kind]
-from tests.support import hidden  # noqa: E402
+from tests.sample_pdf import (EXPORT_HEADER, EXPORT_ROWS, GRID_HEADER, GRID_ROWS, GRID_ROWS_PAGE_1, NOTE, TICKET,
+                              TICKET_URL, plain_pdf, sample_pdf)
 
 
-class StructureTest(unittest.TestCase):
+def parse(data: bytes, name: str = "EV-07.pdf"):
+    return PdfEvidenceInputParser().parse(data, name)
+
+
+class PdfEvidenceInputParserTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.data = StructuredPdfFactory().make()
-        cls.result = parse(cls.data, "EV-07.pdf")
+        cls.data = sample_pdf()
+        cls.result = parse(cls.data)
         cls.document = cls.result.document
 
-    def test_the_document_header(self) -> None:
-        d = self.document
-        self.assertEqual(d["schema"], SCHEMA)
-        self.assertEqual((d["file"], d["kind"], d["page_count"]), ("EV-07.pdf", "pdf", 4))
-        self.assertTrue(d["text_layer"])
-        self.assertEqual(d["metadata"]["title"], "User access review Q3 2026 (SAMPLE)")
+    def section_blocks(self, key: str) -> list:
+        return [self.document.block(i) for i in self.document.sections[key].blocks]
 
-    def test_sections_come_from_bookmarks(self) -> None:
+    def test_file_facts(self) -> None:
         d = self.document
-        self.assertEqual(d["sections_from"], "bookmarks")
-        self.assertEqual(list(d["sections"]), ["user_access_review_q3_2026", "1_scope", "2_access_list",
-                                               "3_system_export", "4_sign_off"])
-        scope = d["sections"]["1_scope"]
-        self.assertEqual((scope["title"], scope["level"], scope["parent"]), ("1. Scope", 2, "user_access_review_q3_2026"))
-        self.assertEqual(scope["blocks"][0]["text"],
+        self.assertEqual((d.schema_, d.file, d.page_count), (SCHEMA, "EV-07.pdf", 4))
+        self.assertEqual(d.metadata["title"], "User access review Q3 2026 (SAMPLE)")
+        self.assertEqual([(e.title, e.level, e.page) for e in d.outline][:2],
+                         [("User Access Review Q3 2026", 1, 1), ("1. Scope", 2, 1)])
+
+    def test_sections_from_bookmarks(self) -> None:
+        d = self.document
+        self.assertEqual(d.sections_from, "bookmarks")
+        self.assertEqual(list(d.sections), ["front_matter", "user_access_review_q3_2026", "1_scope",
+                                            "2_access_list", "3_system_export", "4_sign_off"])
+        self.assertEqual(self.section_blocks("1_scope")[1].text,
                          "All 8 accounts with the roles Admin, Operator or Read only on 30 September 2026.")
 
     def test_sections_from_headings_without_bookmarks(self) -> None:
-        document = parse(StructuredPdfFactory(bookmarks=False).make(), "EV-07.pdf").document
-        self.assertEqual(document["sections_from"], "headings")
-        self.assertEqual(list(document["sections"]), list(self.document["sections"]))
-        self.assertEqual(document["sections"]["user_access_review_q3_2026"]["level"], 1)
-        self.assertEqual(document["sections"]["4_sign_off"]["level"], 2)
-        self.assertEqual(blocks(document, "table"), blocks(self.document, "table"))
+        d = parse(sample_pdf(bookmarks=False)).document
+        self.assertEqual(d.sections_from, "headings")
+        self.assertEqual(d.sections["user_access_review_q3_2026"].level, 1)
+        self.assertEqual(d.sections["4_sign_off"].level, 2)
 
-    def test_ruled_table_over_two_pages_with_wrapped_cells(self) -> None:
-        table = self.document["sections"]["2_access_list"]["blocks"][0]
-        self.assertEqual((table["type"], table["detected_by"], table["pages"]), ("table", "ruled_grid", [1, 2]))
-        self.assertEqual(table["header"], GRID_HEADER)
-        self.assertEqual(table["rows"], GRID_ROWS)          # the header on page 2 is not a row
+    def test_one_section_per_page_without_headings(self) -> None:
+        d = parse(plain_pdf(["Plain text on page 1.", "Plain text on page 2."]), "plain.pdf").document
+        self.assertEqual(d.sections_from, "pages")
+        self.assertEqual(list(d.sections), ["page_1", "page_2"])
+        self.assertEqual(d.block(d.sections["page_2"].blocks[0]).text, "Plain text on page 2.")
 
-    def test_table_without_borders_with_wrapped_cells(self) -> None:
-        table = self.document["sections"]["3_system_export"]["blocks"][1]
-        self.assertEqual((table["detected_by"], table["columns"], table["pages"]), ("aligned_columns", 4, [2]))
-        self.assertEqual(table["header"], EXPORT_HEADER)
-        self.assertEqual(table["rows"], EXPORT_ROWS)
+    def test_headings_and_paragraphs(self) -> None:
+        page = self.document.pages[0]
+        headings = [(b.text, b.level) for b in page.blocks if b.type == "heading"]
+        self.assertEqual(headings, [("User Access Review Q3 2026", 1), ("1. Scope", 2), ("2. Access list", 2)])
 
-    def test_a_form_is_a_table_without_header(self) -> None:
-        form = self.document["sections"]["4_sign_off"]["blocks"][0]
-        self.assertIsNone(form["header"])
-        self.assertEqual(form["rows"], [list(pair) for pair in SIGN_OFF])
+    def test_ruled_table_on_each_page(self) -> None:
+        first, second = self.document.blocks("table")
+        self.assertEqual(first.rows, [GRID_HEADER] + GRID_ROWS[:GRID_ROWS_PAGE_1])     # wrapped cell joined
+        self.assertEqual(second.rows, [GRID_HEADER] + GRID_ROWS[GRID_ROWS_PAGE_1:])
+        texts = " ".join(b.text for b in self.document.blocks("paragraph"))
+        self.assertNotIn("bvos", texts)                                                  # not read twice
 
-    def test_running_header_footer_and_logo_are_listed_once(self) -> None:
-        d = self.document
-        self.assertEqual([(r["position"], r["pages"]) for r in d["repeated_lines"]],
-                         [("top", [1, 2, 3, 4]), ("bottom", [1, 2, 3, 4])])
-        self.assertEqual(d["repeated_images"][0]["pages"], [1, 2, 3, 4])
-        texts = " ".join(b.get("text", "") for b in blocks(d))
-        self.assertNotIn("Page 2 of 4", texts)
-        self.assertNotIn("Identity and Access Management", texts)
+    def test_a_table_without_borders_is_text(self) -> None:
+        texts = [b.text for b in self.document.blocks() if b.type in ("heading", "paragraph")]
+        self.assertIn(" ".join(EXPORT_HEADER), texts)
+        self.assertTrue(any(" ".join(EXPORT_ROWS[0]) in t for t in texts))
 
-    def test_pictures_and_the_scanned_page(self) -> None:
-        d = self.document
-        self.assertEqual(d["scanned_pages"], [4])
-        self.assertFalse(d["pages"][3]["text_layer"])
-        images = blocks(d, "image")
-        self.assertEqual([(i["page"], i["scan"]) for i in images], [(3, False), (4, True)])
+    def test_pictures_and_the_scan(self) -> None:
+        images = self.document.blocks("image")
+        self.assertEqual(len(images), 6)                       # a logo on every page, a screenshot, a scan
         for image in images:
-            self.assertTrue(self.result.assets[image["file"]].startswith(b"\x89PNG"))
-        self.assertTrue(any("page 4" in w for w in d["warnings"]))
+            self.assertTrue(self.result.assets[image.file].startswith(b"\x89PNG"))
+        self.assertEqual([p.scanned for p in self.document.pages], [False, False, False, True])
+        self.assertEqual(self.document.warnings, ["page 4: no text, only a picture (a scan?)"])
 
-    def test_embedded_files_are_listed_and_pdfs_parsed(self) -> None:
-        pdf, note = self.document["attachments"]
-        self.assertEqual((pdf["name"], pdf["status"]), ("approval_SAMPLE.pdf", "parsed"))
-        inner = pdf["document"]
-        self.assertEqual(list(inner["sections"]), ["exception_approval"])
-        self.assertIn("EXC-2026-031", inner["sections"]["exception_approval"]["blocks"][0]["text"])
-        self.assertEqual((note["kind"], note["status"], note["document"]), ("txt", "not_parsed", None))
-        self.assertEqual(self.result.assets[note["file"]], b"Reviewed together with the CISO office on 2026-10-03.\n")
+    def test_links(self) -> None:
+        [link] = self.document.pages[2].links
+        self.assertEqual((link.uri, link.text), (TICKET_URL, TICKET))
 
-    def test_block_ids_are_unique_and_per_page(self) -> None:
-        ids = [b["id"] for b in blocks(self.document)]
+    def test_form_fields(self) -> None:
+        fields = {f.name: (f.type, f.value) for f in self.document.form_fields}
+        self.assertEqual(fields, {"reviewer": ("text", "M. Smith"), "review_date": ("text", "2026-10-03"),
+                                  "approved": ("button", "Yes")})
+
+    def test_embedded_files(self) -> None:
+        pdf, note = self.document.attachments
+        self.assertEqual(pdf.name, "approval_SAMPLE.pdf")
+        self.assertIn("EXC-2026-031", pdf.document.blocks("paragraph")[0].text)
+        self.assertEqual((note.name, note.document), ("note_SAMPLE.txt", None))
+        self.assertEqual(self.result.assets[note.file], NOTE)
+
+    def test_block_ids_are_unique(self) -> None:
+        ids = [b.id for b in self.document.blocks()]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(ids[:3], ["p1.b1", "p1.b2", "p1.b3"])
+        self.assertEqual(ids[:2], ["p1.b1", "p1.b2"])
 
     def test_same_file_same_json(self) -> None:
-        again = parse(self.data, "EV-07.pdf")
-        self.assertEqual(json.dumps(again.document), json.dumps(self.document))
-        self.assertEqual(again.assets, self.result.assets)
+        again = parse(self.data)
+        self.assertEqual(json.dumps(again.document.to_json()), json.dumps(self.document.to_json()))
 
-    def test_without_any_package(self) -> None:
-        with mock.patch.dict(sys.modules, hidden()):
-            document = parse(StructuredPdfFactory().make(), "EV-07.pdf").document
-        self.assertEqual(json.dumps(document), json.dumps(self.document))
-
-    def test_bulleted_and_numbered_lists(self) -> None:
-        bullets, numbered = blocks(self.document, "list")
-        self.assertFalse(bullets["ordered"])
-        self.assertEqual([i["text"] for i in bullets["items"]], CHECKS)      # the wrapped item is one item
-        self.assertEqual({(i["marker"], i["level"]) for i in bullets["items"]}, {("•", 1)})
-        self.assertTrue(numbered["ordered"])
-        self.assertEqual([(i["marker"], i["text"]) for i in numbered["items"]], [("1.", ACTIONS[0]), ("2.", ACTIONS[1])])
-        texts = " ".join(b.get("text", "") for b in blocks(self.document, "paragraph"))
-        self.assertNotIn(ACTIONS[0], texts)                                  # not read twice
-
-    def test_web_links_with_their_text_section_and_block(self) -> None:
-        [link] = self.document["links"]
-        self.assertEqual((link["uri"], link["text"], link["page"], link["section"]), (TICKET_URL, TICKET, 3, "4_sign_off"))
-        [block] = [b for b in blocks(self.document) if b["id"] == link["block"]]
-        self.assertIn(TICKET, block["text"])
-
-    def test_form_fields_and_what_was_filled_in(self) -> None:
-        fields = {f["name"]: f for f in self.document["form_fields"]}
-        values = dict(SIGN_OFF)
-        for name, label in FORM_FIELDS:
-            self.assertEqual((fields[name]["type"], fields[name]["value"]), ("text", values[label]))
-        box = fields[APPROVED_BOX]
-        self.assertEqual((box["type"], box["checked"], box["page"], box["section"]), ("checkbox", True, 3, "4_sign_off"))
-
-    def test_a_page_without_headings_is_its_own_section(self) -> None:
-        pdf = SimplePdf()
-        for n in (1, 2):
-            pdf.new_page()
-            pdf.text(56, pdf.height - 80, f"Plain text on page {n}.", size=10)
-        document = parse(save_bytes(pdf), "plain.pdf").document
-        self.assertEqual(document["sections_from"], "pages")
-        self.assertEqual(list(document["sections"]), ["page_1", "page_2"])
-        self.assertEqual(document["sections"]["page_2"]["blocks"][0]["text"], "Plain text on page 2.")
+    def test_a_broken_file(self) -> None:
+        with self.assertRaises(InvalidEvidenceError):
+            parse(b"not a pdf")
 
 
-class HelperTest(unittest.TestCase):
-    def test_slug(self) -> None:
-        self.assertEqual(slug("3.1 Přehľad účtov / Accounts"), "3_1_prehlad_uctov_accounts")
-        self.assertEqual(slug("***"), "section")
-
-    def test_list_markers(self) -> None:
-        def line(text):
-            return SimpleNamespace(text=text)
-        self.assertEqual(marker_of(line("• Item")), ("•", False))
-        self.assertEqual(marker_of(line("- Item")), ("-", False))
-        self.assertEqual(marker_of(line("12. Item")), ("12.", True))
-        self.assertEqual(marker_of(line("(b) Item")), ("(b)", True))
-        self.assertEqual(marker_of(line("iv) Item")), ("iv)", True))
-        self.assertIsNone(marker_of(line("2026-10-03 Item")))
-        self.assertIsNone(marker_of(line("Item - with a dash")))
-        self.assertIsNone(marker_of(line("•")))                             # a marker alone is no item
-
-    def test_a_single_numbered_line_is_not_a_list(self) -> None:
-        pdf = SimplePdf()
-        pdf.new_page()
-        pdf.text(56, pdf.height - 80, "1. Only one point here.", size=10)
-        pdf.text(56, pdf.height - 120, "Some more text.", size=10)
-        document = parse(save_bytes(pdf), "one.pdf").document
-        self.assertEqual(blocks(document, "list"), [])
-
-    def test_header_guess(self) -> None:
-        self.assertTrue(has_header({"rows": [["User", "Date"], ["a", "2026-01-01"]], "bold_rows": [True, False]}))
-        self.assertTrue(has_header({"rows": [["User", "Date"], ["a", "2026-01-01"]], "bold_rows": [False, False]}))
-        self.assertFalse(has_header({"rows": [["Reviewer", "M. Smith"]], "bold_rows": [False]}))   # one row
-        self.assertFalse(has_header({"rows": [["Control", "KC-0472"], ["Date", "x"]], "bold_rows": [False, False]}))
-
-
-
+if __name__ == "__main__":
+    unittest.main()

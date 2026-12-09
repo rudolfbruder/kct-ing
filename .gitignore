@@ -23,8 +23,8 @@ key.json
 *service-account*.json
 *service_account*.json
 
-# Documents and archives: control documents, evidence and SharePoint downloads are C3
-# confidential and must never be committed. Fake ones are made by factories/ when needed.
+# Documents and archives: evidence is C3 confidential and must never be committed.
+# The tests write their own sample PDF (tests/sample_pdf.py).
 *.zip
 *.pdf
 *.doc
@@ -37,10 +37,6 @@ key.json
 *.ppt
 *.pptx
 !tests/fixtures/**
-
-# Brand files (logo, fonts): trademarks, never in this public repository
-branding/*
-!branding/README.md
 
 # Python
 __pycache__/

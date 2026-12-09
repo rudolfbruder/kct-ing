@@ -10,9 +10,6 @@ x-kct: &kct
   env_file:
     - path: .env
       required: false
-  environment:
-    # No .env yet: run without cloud access.
-    KCT_AI_PROVIDER: ${KCT_AI_PROVIDER:-fake}
   volumes:
     # The project folder, so code edits and storage/ show up without a rebuild.
     - .:/app

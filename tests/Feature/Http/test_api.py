@@ -1,64 +1,44 @@
-"""The HTTP API, end to end with the fake AI: routes, controllers, error codes."""
+"""The HTTP API end to end, on a temporary evidence folder with results in memory."""
 from __future__ import annotations
 
-import importlib.util
+import tempfile
 import unittest
+from pathlib import Path
 
-if importlib.util.find_spec("fastapi") is None or importlib.util.find_spec("httpx") is None:
-    raise unittest.SkipTest("fastapi and httpx are needed for the API tests")
+from fastapi.testclient import TestClient
 
-from fastapi.testclient import TestClient  # noqa: E402
-
-from bootstrap.app import boot  # noqa: E402
-from factories import BenchCaseFactory  # noqa: E402
-from factories.bench_case_factory import REFERENCE  # noqa: E402
-from factories.structured_pdf_factory import StructuredPdfFactory  # noqa: E402
-from tests.support import FakeAiTest, case_data  # noqa: E402
+from bootstrap.app import boot
+from tests.sample_pdf import sample_pdf
+from tests.support import clean_settings
 
 
-class ApiTest(FakeAiTest):
+class ApiTest(unittest.TestCase):
     def setUp(self) -> None:
-        super().setUp()
+        folder = Path(tempfile.mkdtemp())
+        settings = clean_settings(folder)
+        settings.__enter__()
+        self.addCleanup(settings.__exit__, None, None, None)
         boot.cache_clear()
         self.addCleanup(boot.cache_clear)
+        boot().evidence.storage.write("KC-0472/EV-07.pdf", sample_pdf())
         from main import app
 
         self.client = TestClient(app)
 
-    def test_health(self) -> None:
+    def test_list_parse_and_read_results(self) -> None:
         self.assertEqual(self.client.get("/api/v1/health").json(), {"status": "ok"})
-        answer = self.client.post("/api/v1/ask", json={"question": "What is 5+2?"})
-        self.assertEqual(answer.status_code, 200, answer.text)
-        self.assertEqual(answer.json()["provider"], "fake")
+        self.assertEqual(self.client.get("/api/v1/evidence/files", params={"prefix": "KC-0472/"}).json(),
+                         ["KC-0472/EV-07.pdf"])
+        parsed = self.client.post("/api/v1/evidence/parse", json={"case_id": "KC-0472", "path": "KC-0472/EV-07.pdf"})
+        self.assertEqual(parsed.status_code, 200, parsed.text)
+        self.assertEqual(parsed.json()["document"]["schema"], "kct.evidence-structure/2")
+        results = self.client.get("/api/v1/evidence/results/KC-0472").json()
+        self.assertEqual([r["file"] for r in results], ["KC-0472/EV-07.pdf"])
 
-    def test_cases_evidence_and_a_run(self) -> None:
-        factory = BenchCaseFactory()
-        imported = self.client.post("/api/v1/cases/import", json=factory.data()).json()
-        self.assertEqual([o["action"] for o in imported], ["created"])
-        self.assertEqual(self.client.post("/api/v1/cases", json=case_data(REFERENCE)).status_code, 409)
-        self.assertEqual(self.client.get(f"/api/v1/cases/{REFERENCE}").json()["reference"], REFERENCE)
-        self.assertEqual(self.client.get("/api/v1/cases/KC-404").status_code, 404)
-
-        files = [("files", (name, data, "application/octet-stream")) for name, data in factory.evidence()]
-        stored = self.client.post(f"/api/v1/cases/{REFERENCE}/evidence", files=files)
-        self.assertEqual(stored.status_code, 200, stored.text)
-        self.assertTrue(stored.json())
-
-        run = self.client.post(f"/api/v1/cases/{REFERENCE}/runs", json={"label": "api"})
-        self.assertEqual(run.status_code, 201, run.text)
-        run_id = run.json()["metadata"]["run_id"]
-        self.assertEqual([s["result"] for s in run.json()["result"]["steps"]], ["fail", "fail", "pass"])
-        self.assertEqual(self.client.get(f"/api/v1/runs/{run_id}").json()["metadata"]["label"], "api")
-        self.assertEqual([r["run_id"] for r in self.client.get("/api/v1/runs", params={"reference": REFERENCE}).json()],
-                         [run_id])
-
-    def test_parse_evidence(self) -> None:
-        pdf = StructuredPdfFactory().make()
-        response = self.client.post("/api/v1/evidence/parse", files={"file": ("EV-07.pdf", pdf, "application/pdf")})
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["schema"], "kct.evidence-structure/1")
-        self.assertIn("2_access_list", response.json()["sections"])
-        other = self.client.post("/api/v1/evidence/parse", files={"file": ("list.xlsx", b"x", "application/octet-stream")})
+    def test_error_codes(self) -> None:
+        missing = self.client.post("/api/v1/evidence/parse", json={"case_id": "KC-1", "path": "KC-1/x.pdf"})
+        self.assertEqual(missing.status_code, 404)
+        other = self.client.post("/api/v1/evidence/parse", json={"case_id": "KC-1", "path": "KC-1/x.xlsx"})
         self.assertEqual(other.status_code, 415)
 
 
