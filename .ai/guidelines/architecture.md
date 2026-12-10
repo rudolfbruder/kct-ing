@@ -15,6 +15,7 @@ app/
     Contracts/                   interfaces (ABCs) other code depends on
     Parsers/Pdf/                 the PDF parser (implements EvidenceInputParser)
     Services/                    implementations of the contracts (bucket, folder, BigQuery, memory) and helpers
+    Agents/                      ADK agents and their tools: tools are plain methods that call actions and queries
     Exceptions/__init__.py       the domain's errors
   Providers/evidence_service_provider.py   register(): builds the domain once, picks implementations from settings
   Http/Controllers/              FastAPI controllers: call one action or query
@@ -29,6 +30,8 @@ notebooks/NN_name.ipynb          notebooks, numbered in order
 docs/contracts/                  the JSON KCT hands to other applications
 database/migrations/NNN_*.sql    BigQuery tables (./kct.sh migrate; app/Support/bigquery_migrator.py)
 scripts/                         migrate.py, run_notebooks.py
+agents/<name>/agent.py           the folder ADK loads (root_agent); built from app/Domain/<Area>/Agents/
+prompts/<agent name>.md          an agent's instruction
 ```
 
 Naming: folders under `app/` are PascalCase, modules snake_case (`parse_evidence.py`),

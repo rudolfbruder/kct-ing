@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.Domain.Evidence.Actions.download_evidence import DownloadEvidence
+from app.Domain.Evidence.Actions.parse_case import ParseCase
 from app.Domain.Evidence.Actions.parse_evidence import ParseEvidence
 from app.Domain.Evidence.Contracts.evidence_storage import EvidenceStorage
 from app.Domain.Evidence.Contracts.parse_result_repository import ParseResultRepository
@@ -26,15 +28,20 @@ class EvidenceDomain:
     parsers: EvidenceParsers           # one EvidenceInputParser per kind of file
     queries: EvidenceQueries           # kct.evidence.queries.files("KC-0472/")
     parse_evidence: ParseEvidence      # kct.evidence.parse_evidence.execute("KC-0472", "KC-0472/EV-07.pdf")
+    parse_case: ParseCase              # kct.evidence.parse_case.execute("IAM", "KC-0472")
+    download_evidence: DownloadEvidence  # kct.evidence.download_evidence.execute("IAM/KC-0472/EV-07.pdf")
 
 
 def register(config: Settings, storage: EvidenceStorage = None, results: ParseResultRepository = None) -> EvidenceDomain:
     storage = storage or make_storage(config)
     results = results or make_results(config)
     parsers = EvidenceParsers([PdfEvidenceInputParser()])
-    return EvidenceDomain(storage=storage, results=results, parsers=parsers,
-                          queries=EvidenceQueries(parsers, storage, results),
-                          parse_evidence=ParseEvidence(parsers, storage, results))
+    queries = EvidenceQueries(parsers, storage, results)
+    parse_evidence = ParseEvidence(parsers, storage, results)
+    return EvidenceDomain(storage=storage, results=results, parsers=parsers, queries=queries,
+                          parse_evidence=parse_evidence,
+                          parse_case=ParseCase(queries, parse_evidence),
+                          download_evidence=DownloadEvidence(storage, config.downloads_dir))
 
 
 def make_storage(config: Settings) -> EvidenceStorage:

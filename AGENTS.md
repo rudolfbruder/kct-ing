@@ -19,8 +19,10 @@ and the guideline of what you work on:
 ## The layout in one look
 
 ```
-app/Domain/Evidence/Actions/     ParseEvidence.execute(case_id, path)
-app/Domain/Evidence/Queries/     EvidenceQueries: files, results, output_file
+app/Domain/Evidence/Actions/     ParseEvidence.execute(case_id, path), ParseCase, DownloadEvidence
+app/Domain/Evidence/Queries/     EvidenceQueries: files, results, output_file, domains, cases, case
+app/Domain/Evidence/Agents/      the parsing agent (ADK) and its tools; prompts/ holds its instruction
+agents/kct_parsing/              the folder ADK loads: ./kct.sh agent (adk run), ./kct.sh agent-web
 app/Domain/Evidence/Data/        StructuredDocumentData (the JSON), ParseResultData (a result)
 app/Domain/Evidence/Contracts/   EvidenceInputParser, EvidenceStorage, ParseResultRepository
 app/Domain/Evidence/Parsers/Pdf/ PdfEvidenceInputParser (pdfplumber + pypdf)

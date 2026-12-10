@@ -31,6 +31,24 @@ pages is two tables; scanned pages have no text (no OCR).
 In a notebook: `notebooks/01_evidence_to_json.ipynb` (the app is in the last cell: folder,
 **List files**, pick, case id, **Parse selected**).
 
+To read what was parsed (from BigQuery): `notebooks/02_evidence_results.ipynb`. Set `CASE_ID`;
+it shows every parse of the case, the newest JSON of each file, its tables and its pictures.
+
+With the parsing agent, a chat over the bucket's `<domain>/<case>/<files>`: it lists the
+domains, then the cases of a domain, says per case what is parsed (✅ parsed, ⬜ not parsed),
+parses a case after you agree, and shows a summary with ✅ / ❌ per file and links:
+
+```bash
+./kct.sh agent                 # in the console (adk run); type "exit" to stop
+./kct.sh agent-web             # in the browser on this machine: http://127.0.0.1:8001
+```
+
+The model runs on Vertex AI (`KCT_VERTEX_LOCATION`, `KCT_AGENT_MODEL`); on your own computer
+you can use a Gemini API key instead (`.env.example`). It only picks the tools: parsing uses no
+AI, and the model never gets the evidence content. Links need a Google login that may read the
+bucket; when they do not open, ask the agent to download the file: it is copied to
+`storage/downloads/` and shows in JupyterLab. Nothing of the chat is stored.
+
 In code:
 
 ```python
@@ -42,6 +60,9 @@ result.output_uri                                                        # where
 result.document.sections["2_access_list"].blocks                         # block ids
 result.document.blocks("table")[0].rows                                  # a table
 kct.evidence.queries.results("KC-0472")                                  # everything parsed for the case
+kct.evidence.queries.domains()                                           # domains > cases > PDFs, parsed or not
+kct.evidence.parse_case.execute("IAM", "KC-0472")                        # parse the PDFs not parsed yet
+kct.evidence.download_evidence.execute("IAM/KC-0472/EV-07.pdf")          # copy PDF + output to storage/downloads
 ```
 
 Over HTTP (`./kct.sh api`, docs on `/docs`):
@@ -131,7 +152,7 @@ results, migrations, API, notebook app). New work starts as an OpenSpec change
 
 ```bash
 python -m unittest discover tests        # no cloud needed
-python scripts/run_notebooks.py          # the notebook, on a temporary folder
+python scripts/run_notebooks.py          # the notebooks, on a temporary folder
 openspec validate --all --strict         # the specs (needs: npm install -g @fission-ai/openspec)
 ```
 

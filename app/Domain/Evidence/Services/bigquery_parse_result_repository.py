@@ -6,7 +6,8 @@ The table (default `evidences`) is made by the migrations (database/migrations/,
     parsed_at TIMESTAMP, document JSON
 
 Rows are added with the streaming API (insert_rows_json), so they can be read at once. Parsing
-a file again adds a new row; results(case_id) gives every row, oldest first.
+a file again adds a new row; for_case(case_id) gives every row, oldest first, and
+parsed_files() the newest row of every file, without the JSON (so the query stays cheap).
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import json
 from typing import List
 
 from app.Domain.Evidence.Contracts.parse_result_repository import ParseResultRepository
+from app.Domain.Evidence.Data.evidence_status import ParsedFileData
 from app.Domain.Evidence.Data.parse_result import ParseResultData
 from app.Domain.Evidence.Exceptions import StorageConfigurationError
 
@@ -55,3 +57,11 @@ class BigQueryParseResultRepository(ParseResultRepository):
                                 output_uri=row["output_uri"], sha256=row["sha256"],
                                 parsed_at=row["parsed_at"].isoformat(), document=json.loads(row["document"]))
                 for row in self.client.query(query, job_config=config).result()]
+
+    def parsed_files(self) -> List[ParsedFileData]:
+        # Only the small columns: BigQuery charges by the columns read, and the JSON is the big one.
+        query = (f"SELECT case_id, file, output_uri, parsed_at FROM `{self.table_id}` WHERE TRUE "
+                 f"QUALIFY ROW_NUMBER() OVER (PARTITION BY file ORDER BY parsed_at DESC) = 1 ORDER BY file")
+        return [ParsedFileData(case_id=row["case_id"], file=row["file"], output_uri=row["output_uri"],
+                               parsed_at=row["parsed_at"].isoformat())
+                for row in self.client.query(query).result()]

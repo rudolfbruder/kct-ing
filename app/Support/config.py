@@ -22,10 +22,17 @@ class Settings:
     bq_dataset: str
     bq_table: str
     bq_location: str
+    # The parsing agent (agents/kct_parsing): which Gemini model, and the Vertex AI region.
+    agent_model: str
+    vertex_location: str
 
     @property
     def logs_dir(self) -> Path:
         return self.storage_root / "logs"
+
+    @property
+    def downloads_dir(self) -> Path:
+        return self.storage_root / "downloads"
 
 
 def load_env_file(path: Path | None = None) -> None:
@@ -64,4 +71,6 @@ def settings() -> Settings:
         bq_dataset=env("KCT_BQ_DATASET", ""),
         bq_table=env("KCT_BQ_TABLE", "evidences"),
         bq_location=env("KCT_BQ_LOCATION", "EU"),
+        agent_model=env("KCT_AGENT_MODEL", "gemini-2.5-flash"),
+        vertex_location=env("KCT_VERTEX_LOCATION", "europe-west4"),
     )

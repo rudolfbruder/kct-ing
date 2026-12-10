@@ -81,6 +81,17 @@ class BigQueryParseResultRepositoryTest(unittest.TestCase):
         self.assertEqual(repository.for_case("KC-1"), [saved])
         self.assertIn("@case_id", client.query.call_args.args[0])
 
+    def test_reads_the_newest_parse_of_every_file_without_the_json(self) -> None:
+        row = {"case_id": "KC-1", "file": "KC-1/a.pdf", "output_uri": "gs://b/KC-1/a.structure/structure.json",
+               "parsed_at": datetime(2026, 12, 9, 10, tzinfo=timezone.utc)}
+        client = mock.MagicMock()
+        client.query.return_value.result.return_value = [row]
+        [parsed] = BigQueryParseResultRepository("project.kct", "evidences", client=client).parsed_files()
+        self.assertEqual((parsed.file, parsed.parsed_at), ("KC-1/a.pdf", "2026-12-09T10:00:00+00:00"))
+        sql = client.query.call_args.args[0]
+        self.assertNotIn("document", sql)                           # the big column is never read
+        self.assertIn("PARTITION BY file", sql)
+
     def test_refused_row_and_missing_dataset(self) -> None:
         client = mock.MagicMock()
         client.insert_rows_json.return_value = [{"errors": ["bad"]}]

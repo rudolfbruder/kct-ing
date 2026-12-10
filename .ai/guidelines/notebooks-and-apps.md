@@ -7,6 +7,9 @@ notebook with `ipywidgets`.
 
 - `01_evidence_to_json`: list a case's PDFs, parse one, look at the JSON tree, the results of
   the case, and the app (`StructureApp`) in the last cell.
+- `02_evidence_results`: read what was parsed for a case (BigQuery `evidences`, through
+  `kct.evidence.queries`): every parse, the newest JSON of each file, its tables and pictures.
+  Read only.
 - The first cell is Markdown: **What it does**, **Why**, **How to use**.
 - The setup cell finds the project folder, `os.chdir` to it, puts it on `sys.path`, then
   `kct = boot()`. Cells call actions and queries; they never build services themselves.

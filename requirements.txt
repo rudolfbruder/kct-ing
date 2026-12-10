@@ -7,6 +7,7 @@ google-cloud-bigquery==3.41.0  # KCT_RESULTS_DRIVER=bigquery
 ipywidgets==8.1.9              # the app in the notebook
 fastapi==0.128.8               # the API
 uvicorn==0.39.0
+google-adk==2.16.0             # the parsing agent: ./kct.sh agent (brings google-genai; Apache-2.0)
 
 # Tests only
 httpx==0.28.1                  # fastapi's TestClient
