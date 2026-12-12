@@ -15,8 +15,19 @@ from app.Domain.Evidence.Actions.parse_evidence import ParseEvidence
 from app.Domain.Evidence.Contracts.evidence_storage import EvidenceStorage
 from app.Domain.Evidence.Contracts.parse_result_repository import ParseResultRepository
 from app.Domain.Evidence.Exceptions import StorageConfigurationError
+from app.Domain.Evidence.Parsers.Email.email_evidence_input_parser import EmailEvidenceInputParser
 from app.Domain.Evidence.Parsers.Pdf.pdf_evidence_input_parser import PdfEvidenceInputParser
+from app.Domain.Evidence.Parsers.Spreadsheet.spreadsheet_evidence_input_parser import SpreadsheetEvidenceInputParser
+from app.Domain.Evidence.Parsers.Word.word_evidence_input_parser import WordEvidenceInputParser
 from app.Domain.Evidence.Queries.evidence_queries import EvidenceQueries
+from app.Domain.Evidence.Services.attachment_resolver import AttachmentResolver
+from app.Domain.Evidence.Services.anchored_text_renderer import AnchoredTextRenderer
+from app.Domain.Evidence.Services.citation_resolver import CitationResolver
+from app.Domain.Evidence.Services.content_file_type_detector import ContentFileTypeDetector
+from app.Domain.Evidence.Services.document_summariser import DocumentSummariser
+from app.Domain.Evidence.Services.evidence_units import EvidenceUnits
+from app.Domain.Evidence.Services.locator_labels import LocatorLabels
+from app.Domain.Evidence.Services.quote_normaliser import QuoteNormaliser
 from app.Domain.Evidence.Services.evidence_parsers import EvidenceParsers
 from app.Support.config import Settings
 
@@ -35,9 +46,13 @@ class EvidenceDomain:
 def register(config: Settings, storage: EvidenceStorage = None, results: ParseResultRepository = None) -> EvidenceDomain:
     storage = storage or make_storage(config)
     results = results or make_results(config)
-    parsers = EvidenceParsers([PdfEvidenceInputParser()])
-    queries = EvidenceQueries(parsers, storage, results)
-    parse_evidence = ParseEvidence(parsers, storage, results)
+    parsers = EvidenceParsers([PdfEvidenceInputParser(), WordEvidenceInputParser(), EmailEvidenceInputParser(),
+                               SpreadsheetEvidenceInputParser()])
+    detector = ContentFileTypeDetector()
+    attachments = AttachmentResolver(parsers, detector, config.max_attachment_depth, config.max_attachment_bytes)
+    citations = CitationResolver(EvidenceUnits(), LocatorLabels(), QuoteNormaliser())
+    queries = EvidenceQueries(parsers, storage, results, AnchoredTextRenderer(), citations)
+    parse_evidence = ParseEvidence(parsers, detector, attachments, DocumentSummariser(), storage, results)
     return EvidenceDomain(storage=storage, results=results, parsers=parsers, queries=queries,
                           parse_evidence=parse_evidence,
                           parse_case=ParseCase(queries, parse_evidence),

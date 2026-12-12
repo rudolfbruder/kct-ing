@@ -1,9 +1,10 @@
 # AGENTS.md
 
-Instructions for AI coding assistants working on KCT (Key Control Testing), branch
-`feature/pdf-to-json`: evidence PDFs of a case are read from a Google Cloud Storage bucket,
-parsed into JSON without AI, the JSON is saved next to each PDF, and every result is recorded
-in BigQuery (case id, file, output).
+Instructions for AI coding assistants working on KCT (Key Control Testing): evidence files of a
+case (PDF, Word, Outlook and other emails, Excel) are read from a Google Cloud Storage bucket, parsed
+into JSON without AI together with the files found inside them, the JSON is saved next to each
+file, and every result is recorded in BigQuery (case id, file, output, a summary). Every unit
+of evidence has an address the assessment can cite and code can check.
 
 Start with `README.md`. Then read [architecture.md](.ai/guidelines/architecture.md) (always),
 and the guideline of what you work on:
@@ -12,7 +13,7 @@ and the guideline of what you work on:
 |---|---|
 | [architecture.md](.ai/guidelines/architecture.md) | Anything: the Laravel-style layout (Actions, Queries, Data, Contracts, Providers), `boot()`, routes, configuration, writing style |
 | [evidence-structure.md](.ai/guidelines/evidence-structure.md) | The parser, the JSON contract, the bucket and BigQuery |
-| [testing.md](.ai/guidelines/testing.md) | Tests in `tests/Unit` and `tests/Feature`, the sample PDF, no cloud in tests |
+| [testing.md](.ai/guidelines/testing.md) | Tests in `tests/Unit` and `tests/Feature`, the sample PDF, the fake Word, email and Excel factories, no cloud in tests |
 | [notebooks-and-apps.md](.ai/guidelines/notebooks-and-apps.md) | The notebook and the Jupyter app |
 | [data-and-security.md](.ai/guidelines/data-and-security.md) | What must never be committed or sent anywhere |
 
@@ -20,13 +21,18 @@ and the guideline of what you work on:
 
 ```
 app/Domain/Evidence/Actions/     ParseEvidence.execute(case_id, path), ParseCase, DownloadEvidence
-app/Domain/Evidence/Queries/     EvidenceQueries: files, results, output_file, domains, cases, case
+app/Domain/Evidence/Queries/     EvidenceQueries: files, results, output_file, domains, cases, case,
+                                 evidence_map, evidence_text, resolve
 app/Domain/Evidence/Agents/      the parsing agent (ADK) and its tools; prompts/ holds its instruction
 agents/kct_parsing/              the folder ADK loads: ./kct.sh agent (adk run), ./kct.sh agent-web
-app/Domain/Evidence/Data/        StructuredDocumentData (the JSON), ParseResultData (a result)
-app/Domain/Evidence/Contracts/   EvidenceInputParser, EvidenceStorage, ParseResultRepository
-app/Domain/Evidence/Parsers/Pdf/ PdfEvidenceInputParser (pdfplumber + pypdf)
-app/Domain/Evidence/Services/    GcsEvidenceStorage, LocalEvidenceStorage, BigQuery..., Memory...
+app/Domain/Evidence/Data/        StructuredDocumentData (the JSON), SpreadsheetDocumentData (Excel), ParseResultData,
+                                 DocumentSummaryData, LocatorData
+app/Domain/Evidence/Enums/       EvidenceKind, NotParsedReason, CitationStatus, ... (str enums with label())
+app/Domain/Evidence/Contracts/   EvidenceInputParser, EvidenceStorage, ParseResultRepository, FileTypeDetector, ...
+app/Domain/Evidence/Parsers/     Pdf/ (pdfplumber + pypdf), Word/ (python-docx), Email/ (extract-msg, email),
+                                 Spreadsheet/ (openpyxl + the workbook's own XML)
+app/Domain/Evidence/Services/    storage, results, AttachmentResolver, ContentFileTypeDetector, locators
+tests/factories/                 DocxFactory, MsgFactory, EmlFactory, XlsxFactory: fake evidence files for tests
 app/Providers/                   evidence_service_provider.register(): picks implementations from settings
 bootstrap/app.py                 boot() -> App(evidence)
 app/Http/Controllers/, routes/   the API

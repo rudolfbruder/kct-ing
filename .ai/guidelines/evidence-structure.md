@@ -1,33 +1,54 @@
-# Evidence: PDF to JSON
+# Evidence: files to JSON
 
-Evidence PDFs of a case are read from a bucket, parsed into one generic JSON per file
-(`kct.evidence-structure/2`), saved next to the PDF and recorded in BigQuery.
+Evidence files of a case (PDF, Word `.docx`, Outlook `.msg`, `.eml`, Excel `.xlsx`, `.xlsm`)
+are read from a bucket, parsed into one generic JSON per file (`kct.evidence-structure/3`; Excel:
+`kct.spreadsheet-structure/1`), together with the files found inside them, saved next to the
+file and recorded in BigQuery with a summary.
 
 | What | Where |
 |---|---|
 | Action | `kct.evidence.parse_evidence.execute(case_id, path)` (`app/Domain/Evidence/Actions/parse_evidence.py`) |
-| Reading | `kct.evidence.queries` (`Queries/evidence_queries.py`): `files(prefix)`, `results(case_id)`, `output_file(result, file)` |
-| DTOs | `Data/structured_document.py` (the JSON), `Data/parse_result.py` (one recorded result) |
-| Contracts (interfaces) | `Contracts/evidence_input_parser.py`, `Contracts/evidence_storage.py`, `Contracts/parse_result_repository.py` |
-| PDF parser | `Parsers/Pdf/pdf_evidence_input_parser.py` (`PdfEvidenceInputParser`) |
+| Reading | `kct.evidence.queries` (`Queries/evidence_queries.py`): `files`, `results`, `output_file`, `domains`, `cases`, `case`, `evidence_map`, `evidence_text`, `resolve` |
+| DTOs | `Data/structured_document.py` (the JSON; `EvidenceDocument` is either schema), `Data/spreadsheet_document.py` (Excel), `Data/parse_result.py` (one recorded result), `Data/document_summary.py` (the BigQuery summary columns), `Data/evidence_map.py`, `Data/locator.py`, `Data/citation_check.py` |
+| Enums | `Enums/`: `EvidenceKind`, `PartKind`, `BlockType`, `FieldControl`, `AttachmentLocationKind`, `NotParsedReason`, `CitationStatus` |
+| Contracts (interfaces) | `Contracts/`: `evidence_input_parser.py`, `evidence_storage.py`, `parse_result_repository.py`, `file_type_detector.py`, `email_reader.py`, `html_block_reader.py`, `evidence_text_renderer.py` |
+| Parsers | `Parsers/Pdf/` (`PdfEvidenceInputParser`), `Parsers/Word/` (`WordEvidenceInputParser`, steps in `Steps/`), `Parsers/Email/` (`EmailEvidenceInputParser`, `MsgReader`, `EmlReader`), `Parsers/Spreadsheet/` (`SpreadsheetEvidenceInputParser`, `WorkbookPackage`, `CellText`, steps in `Steps/`) |
+| Files inside files | `Services/attachment_resolver.py` (depth, limits, ids, `path`, `source`), `Services/ole_unwrapper.py`, `Services/content_file_type_detector.py` |
+| Locators | `Services/evidence_units.py`, `sheet_units.py` (workbook cells), `locator_labels.py`, `anchored_text_renderer.py`, `quote_normaliser.py`, `citation_resolver.py` |
 | Storage | `Services/gcs_evidence_storage.py` (bucket), `Services/local_evidence_storage.py` (folder) |
 | Results | `Services/bigquery_parse_result_repository.py`, `Services/memory_parse_result_repository.py` |
 | Picking the implementations | `app/Providers/evidence_service_provider.py` (`KCT_EVIDENCE_DRIVER`, `KCT_RESULTS_DRIVER`) |
-| JSON contract | `docs/contracts/evidence_structure.v2.md` (for people), `.json` (JSON Schema) |
+| JSON contract | `docs/contracts/evidence_structure.v3.md` and `spreadsheet_structure.v1.md` (for people), `.json` (JSON Schema, written by `scripts/write_contracts.py`) |
 | App | `app/Presentation/structure_viewer.py` (`StructureApp`); `notebooks/01_evidence_to_json.ipynb` |
 | API | `GET /api/v1/evidence/files`, `POST /api/v1/evidence/parse`, `GET /api/v1/evidence/results/{case_id}` |
-| Tests | `tests/Unit/Domain/Evidence/`, `tests/Feature/Evidence/`, sample PDF in `tests/sample_pdf.py` |
+| Tests | `tests/Unit/Domain/Evidence/`, `tests/Feature/Evidence/`, sample PDF in `tests/sample_pdf.py`, fake Word, emails and workbooks in `tests/factories/` |
 
 ## Decisions (do not undo without asking)
 
 - **Simple over clever.** The packages do the reading: `pdfplumber` (text lines with font and
-  size, tables with drawn borders, pictures, links) and `pypdf` (bookmarks, form fields,
-  embedded files, picture bytes). Our code only decides heading or paragraph and builds the
+  size, tables with drawn borders, pictures, links), `pypdf` (bookmarks, form fields,
+  embedded files, picture bytes), `python-docx` (Word), `extract-msg` (Outlook), `openpyxl`
+  (Excel cells, styles, merges, comments, validations), the standard
+  `email` package (`.eml`), `olefile` (embedded objects). Our code only decides heading or paragraph and builds the
   JSON. Do not add code that works on single characters or rebuilds what a package offers;
   when the package cannot do something, say so in the limits instead.
 - **No AI in the parser.** The same file always gives the same JSON. `test_same_file_same_json`
   guards this.
-- **One generic schema for every file**, not a template per document type.
+- **One generic schema for PDF, Word and email**, not a template per document type. Excel
+  has its own schema (`kct.spreadsheet-structure/1`: sheets, cells, formulas) with the same
+  header; `AttachmentData.document` holds either, picked by `schema`.
+- **Excel is read as it is laid out, never guessed.** Every filled cell keeps its reference, its
+  shown text and its look; no "label" or "value" fields, no per-template rules (700 cases, all
+  different). Grids are split at empty rows; only Excel tables and areas over 200 rows are
+  tables. Pictures are taken from inside the file at full size, never rendered from the sheet.
+- **openpyxl gets a copy without the drawings.** It opens every picture with Pillow while
+  loading, and one broken EMF stops it; the steps read drawings from the XML themselves
+  (`WorkbookPackage.for_openpyxl`).
+- **Parsers do not parse what they find inside.** They return it as `found`;
+  `AttachmentResolver` decides: parse it (two levels deep, `KCT_MAX_ATTACHMENT_DEPTH`), or save
+  it with a reason (`NotParsedReason`). A file inside never fails its parent.
+- **Addresses, not page numbers.** The assessment cites `<file> › <attachment> › <unit>` copied
+  from `evidence_text`; code checks it with `resolve`. The model never counts pages or lines.
 - **The JSON goes to the AI together with the PDF**, not instead of it.
 - **Interfaces for what has more than one implementation**: parser per file type, storage
   (bucket, folder), results (BigQuery, memory). The provider picks the implementation.
@@ -36,15 +57,18 @@ Evidence PDFs of a case are read from a bucket, parsed into one generic JSON per
 
 `ParseEvidence.execute(case_id, path)`:
 
-1. picks the parser by the file's extension (`EvidenceParsers`; `UnsupportedEvidence` otherwise);
+1. checks the extension is one KCT reads (`UnsupportedEvidence` otherwise);
 2. reads the bytes from the storage (`EvidenceNotFound` when missing);
-3. parses (`InvalidEvidenceError` for a broken PDF);
-4. empties `<name>.structure/` next to the file, writes the pictures, the embedded files and
-   `structure.json` there;
-5. records a `ParseResultData` (case id, file, URIs, sha256, time, the JSON) in the results
-   repository: one row in BigQuery.
+3. finds the kind from the content (`ContentFileTypeDetector`) and picks its parser;
+4. parses (`InvalidEvidenceError` for a broken file), then `AttachmentResolver` parses the
+   files found inside, gives them ids (`a1`, `a1.a2`), `path` and `source`;
+5. empties `<name>.structure/` next to the file, writes the pictures, the files found inside
+   and `structure.json` there;
+6. records a `ParseResultData` (case id, file, URIs, sha256, time, the JSON, the summary from
+   `DocumentSummariser`) in the results repository: one row in BigQuery.
 
-`queries.files(prefix)` lists the PDFs under a folder and leaves the `.structure/` outputs out.
+`queries.files(prefix)` lists the evidence files under a folder and leaves the `.structure/`
+outputs out.
 
 ## How the PDF parser decides
 
@@ -65,8 +89,8 @@ shows why.
 
 ## Bucket and BigQuery
 
-- Bucket layout: one folder per case, `KC-0472/EV-07.pdf`. The case id is given with each
-  parse (the app fills it in from the folder name).
+- Bucket layout: `<domain>/<case>/<file>`, for example `IAM/KC-0472/EV-07.pdf`. The case id is
+  given with each parse (the agent and the app take it from the folder name).
 - Google credentials come from the machine's Google login (Workbench service account, or
   `gcloud auth application-default login`); never from code or committed files.
 - The BigQuery dataset must exist; the tables are made by the migrations
@@ -82,6 +106,6 @@ shows why.
 
 - Change the classes in `Data/structured_document.py`, regenerate the `.json` schema (command in
   `docs/contracts/README.md`), describe the change in the `.md`.
-- Adding a key keeps version 2. Renaming or removing one is version 3.
+- Adding a key keeps version 3. Renaming or removing one is version 4.
 - Real evidence never goes into the repository or the tests. When a real PDF parses badly,
   describe its layout (not its content) and add that layout to `tests/sample_pdf.py`.

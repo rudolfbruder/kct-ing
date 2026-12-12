@@ -1,20 +1,20 @@
-"""The JSON Schema file of the evidence structure stays equal to StructuredDocumentData."""
+"""The JSON Schema files of the contracts stay equal to their classes."""
 from __future__ import annotations
 
 import json
 import unittest
 
-from app.Domain.Evidence.Data.structured_document import StructuredDocumentData
+from scripts.write_contracts import CONTRACTS
 from tests.support import ROOT
 
 
 class EvidenceStructureContractTest(unittest.TestCase):
-    def test_json_schema_file_is_up_to_date(self) -> None:
-        path = ROOT / "docs" / "contracts" / "evidence_structure.v2.json"
-        self.assertEqual(json.loads(path.read_text(encoding="utf-8")),
-                         StructuredDocumentData.model_json_schema(by_alias=True),
-                         "StructuredDocumentData changed: regenerate docs/contracts/evidence_structure.v2.json "
-                         "(see docs/contracts/README.md)")
+    def test_json_schema_files_are_up_to_date(self) -> None:
+        for name, model in CONTRACTS.items():
+            with self.subTest(name):
+                path = ROOT / "docs" / "contracts" / name
+                self.assertEqual(json.loads(path.read_text(encoding="utf-8")), model.model_json_schema(by_alias=True),
+                                 f"{model.__name__} changed: run python scripts/write_contracts.py")
 
 
 if __name__ == "__main__":

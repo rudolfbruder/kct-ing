@@ -13,7 +13,9 @@ app/
     Queries/                     classes that only READ
     Data/                        pydantic models (DTOs): what goes in and out
     Contracts/                   interfaces (ABCs) other code depends on
-    Parsers/Pdf/                 the PDF parser (implements EvidenceInputParser)
+    Enums/                       backed enums: class X(str, Enum) with label(); their values are what the JSON holds
+    Parsers/<Kind>/              one parser per kind of file (Pdf, Word, Email, Spreadsheet), implementing EvidenceInputParser;
+      Steps/                     one class per step of a parser
     Services/                    implementations of the contracts (bucket, folder, BigQuery, memory) and helpers
     Agents/                      ADK agents and their tools: tools are plain methods that call actions and queries
     Exceptions/__init__.py       the domain's errors
@@ -58,6 +60,19 @@ kct.evidence.queries.results("KC-0472")                        # a query
 - **Providers** build the domain: `register(config)` returns the frozen `EvidenceDomain`.
 - **Controllers** and the **app** only call actions and queries. No logic in them.
 
+## The same ideas as the Laravel projects
+
+| Laravel (eshop) | KCT (Python) |
+|---|---|
+| `Contracts/` interfaces | `abc.ABC` in `Contracts/`: `EvidenceInputParser`, `EvidenceStorage`, `FileTypeDetector`, `EvidenceTextRenderer` |
+| spatie Data | pydantic models in `Data/`, ending in `Data` |
+| backed enums with `label()` | `class X(str, Enum)` with `label()` in `Enums/`: `EvidenceKind`, `NotParsedReason`, `CitationStatus` |
+| services | `Services/`: `AttachmentResolver`, `ContentFileTypeDetector`, `OleUnwrapper`, `CitationResolver` |
+| strategies picked by a factory | one parser per `EvidenceKind`; `EvidenceParsers.for_kind(kind)` picks it |
+| pipeline steps | `Parsers/<Kind>/Steps/`, one class per step (`TextStep`, `TableStep`, `FieldStep`) |
+| model factories | `tests/factories/`: `DocxFactory`, `MsgFactory`, `EmlFactory` make fake files |
+| service provider | `app/Providers/evidence_service_provider.py` wires everything once |
+
 ## Adding something
 
 | To add | Do |
@@ -65,7 +80,9 @@ kct.evidence.queries.results("KC-0472")                        # a query
 | A change | `Actions/<verb>_<thing>.py` with `execute()`; register it in the provider; a Feature test |
 | A read | a method on `EvidenceQueries` |
 | A DTO | `Data/<thing>.py` (pydantic); if it is part of the JSON, regenerate the schema in `docs/contracts/` |
-| An implementation of a contract (a Word parser, another storage) | its own module; register it in the provider; tests |
+| An implementation of a contract (a parser for a new kind of file, another storage) | its own module; register it in the provider; tests |
+| A parser for a new kind of file | `Parsers/<Kind>/`, a value in `EvidenceKind`, content detection in `ContentFileTypeDetector`, a fake file in `tests/factories/`; it returns the files it finds inside (`found`) and never parses them itself: `AttachmentResolver` does |
+| A new enum | `Enums/<name>.py`, `class X(str, Enum)` with `label()`; export it in `Enums/__init__.py` |
 | An HTTP endpoint | a controller method, a route in `routes/api.py`, an exception mapping if new errors appear, a test in `tests/Feature/Http/` |
 
 ## Configuration

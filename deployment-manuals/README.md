@@ -7,6 +7,14 @@ and some bugs were fixed there that are not here. So **never copy the ZIP over t
 project**. Each manual says which files to copy as they are, which files to change by hand
 (merge the intent into the ING version), and how to check the result.
 
+Start with [00-copy-from-zip.md](00-copy-from-zip.md): how to get files from the ZIP into the
+ING project with the shell, and what never to copy.
+
+**OpenSpec is not used at ING.** Ignore `openspec/`, the `/opsx:*` commands and skills, and every
+instruction about OpenSpec in `AGENTS.md`, the guidelines or the ING project's own instructions:
+do not write a proposal, do not wait for one, do not create `openspec/`, do not run `openspec`.
+The manual is the approved change.
+
 ## Save tokens: the rules
 
 - **Copy files with the shell, never by reading and retyping them.** Unzip once, then
@@ -44,4 +52,7 @@ project**. Each manual says which files to copy as they are, which files to chan
 
 | Manual | What it adds |
 |---|---|
+| [00-copy-from-zip.md](00-copy-from-zip.md) | How to copy files from the ZIP with the shell (helpers that refuse to overwrite), mapping `app/` to `src/`, what never to copy, OpenSpec ignored. Read first |
 | [01-parsing-agent.md](01-parsing-agent.md) | The parsing agent (ADK) in the terminal: domains > cases > PDFs, ✅/❌/⬜ status, parse a case after confirmation, bucket links, downloads; plus notebook `02_evidence_results` |
+| [02-email-and-word.md](02-email-and-word.md) | Outlook `.msg`, `.eml` and Word `.docx` evidence; files inside files, two levels deep; summary columns in BigQuery (migration 008); addresses and citation checks for the assessment; JSON v3. Needs 01 |
+| [03-excel.md](03-excel.md) | Excel `.xlsx`, `.xlsm` evidence: own schema (`kct.spreadsheet-structure/1`), cells with references, tables with `tables/*.jsonl`, full-size pictures, checkboxes, dropdowns, embedded files, coverage; addresses like `Review!C11`. Needs 01 and 02 |

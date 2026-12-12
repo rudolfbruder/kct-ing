@@ -3,7 +3,7 @@
     from app.Presentation.structure_viewer import StructureApp
     StructureApp(kct.evidence)
 
-Type the case's folder, list its PDFs, pick some, parse them. The JSON of the last file is
+Type the case's folder, list its evidence files (PDF, Word, email), pick some, parse them. The JSON of the last file is
 shown with Jupyter's own JSON viewer, a tree you can open and close.
 """
 from __future__ import annotations
@@ -12,17 +12,30 @@ from html import escape
 from typing import List
 
 from app.Domain.Evidence.Data.parse_result import ParseResultData
+from app.Domain.Evidence.Data.spreadsheet_document import SpreadsheetDocumentData
 from app.Domain.Evidence.Data.structured_document import StructuredDocumentData
 from app.Providers.evidence_service_provider import EvidenceDomain
 
 ERROR = "<span style='color:#991B1B'>{}</span>"
 
 
-def summary(document: StructuredDocumentData) -> str:
-    """One line about the document, for example "EV-07.pdf: 4 pages, 6 sections (from bookmarks), 2 tables"."""
+def summary(document) -> str:
+    """One line about the document, for example "EV-07.pdf: PDF, 4 pages, 6 sections (from bookmarks), 2 tables".
+
+    For Word and email the parts are counted instead of pages (body, header, footer); for Excel
+    the sheets, and what the parser captured.
+    """
+    if isinstance(document, SpreadsheetDocumentData):
+        coverage = document.coverage
+        return (f"{document.file}: {document.kind.label()}, {len(document.sheets)} sheets "
+                f"({coverage.hidden_sheets} hidden), {len(document.blocks('table'))} tables, {coverage.images} pictures "
+                f"({coverage.unreadable_images} not readable), {coverage.captured} of {coverage.cells} cells captured, "
+                f"{len(document.attachments)} attachments, {len(document.warnings)} warnings")
+
+    size = f"{document.page_count} pages" if document.page_count else f"{len(document.parts)} parts"
     tables = len(document.blocks("table"))
-    pictures = len(document.blocks("image"))
-    return (f"{document.file}: {document.page_count} pages, {len(document.sections)} sections "
+    pictures = sum(1 for block in document.blocks("image") if not block.icon)
+    return (f"{document.file}: {document.kind.label()}, {size}, {len(document.sections)} sections "
             f"(from {document.sections_from}), {tables} tables, {pictures} pictures, "
             f"{len(document.attachments)} attachments, {len(document.warnings)} warnings")
 
@@ -62,7 +75,7 @@ class StructureApp:
             return []
 
         self.picker.options = files
-        self.status.value = f"{len(files)} PDF files"
+        self.status.value = f"{len(files)} evidence files"
         # The case's folder is usually named after the case, so it is a good first guess.
         if not self.case_id.value and prefix.strip("/"):
             self.case_id.value = prefix.strip("/").split("/")[0]

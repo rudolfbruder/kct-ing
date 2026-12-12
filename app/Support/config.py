@@ -25,6 +25,9 @@ class Settings:
     # The parsing agent (agents/kct_parsing): which Gemini model, and the Vertex AI region.
     agent_model: str
     vertex_location: str
+    # Files inside evidence: how many levels deep they are parsed, and the biggest file parsed.
+    max_attachment_depth: int     # 2: attachments, and the files and pictures inside them
+    max_attachment_bytes: int
 
     @property
     def logs_dir(self) -> Path:
@@ -73,4 +76,6 @@ def settings() -> Settings:
         bq_location=env("KCT_BQ_LOCATION", "EU"),
         agent_model=env("KCT_AGENT_MODEL", "gemini-2.5-flash"),
         vertex_location=env("KCT_VERTEX_LOCATION", "europe-west4"),
+        max_attachment_depth=int(env("KCT_MAX_ATTACHMENT_DEPTH", "2")),
+        max_attachment_bytes=int(env("KCT_MAX_ATTACHMENT_BYTES", str(200 * 1024 * 1024))),
     )

@@ -26,7 +26,7 @@ class StructureAppTest(unittest.TestCase):
         [result] = app.parse_selected()
 
         self.assertIn("EV-07.structure/structure.json", app.status.value)
-        self.assertIn("EV-07.pdf: 4 pages", app.summary.value)
+        self.assertIn("EV-07.pdf: PDF, 4 pages", app.summary.value)
         self.assertEqual(evidence.queries.results("KC-0472"), [result])
 
     def test_nothing_picked(self) -> None:

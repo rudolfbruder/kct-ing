@@ -1,8 +1,9 @@
 """PdfEvidenceInputParser: turns a PDF into StructuredDocumentData. No AI is used.
 
     parsed = PdfEvidenceInputParser().parse(pdf_bytes, "EV-07.pdf")
-    parsed.document     the JSON, as StructuredDocumentData
+    parsed.document     the JSON, as StructuredDocumentData (every page is a part "p<n>")
     parsed.assets       files the JSON points to: {"images/p3_1.png": bytes, ...}
+    parsed.found        files embedded in the PDF; ParseEvidence parses them by their own kind
 
 pdfplumber reads the pages (text lines, tables, pictures, links). pypdf reads the rest
 (bookmarks, form fields, embedded files, picture bytes). This class only decides what each
@@ -24,15 +25,15 @@ from pypdf import PdfReader
 
 from app.Domain.Evidence.Contracts.evidence_input_parser import EvidenceInputParser
 from app.Domain.Evidence.Data.structured_document import (
-    AttachmentData, BlockData, FormFieldData, ImageBlockData, LinkData, OutlineEntryData, PageData, ParsedEvidence,
-    SectionData, StructuredDocumentData, TableBlockData, TextBlockData)
+    AttachmentLocationData, BlockData, FormFieldData, FoundAttachmentData, ImageBlockData, LinkData, OutlineEntryData,
+    ParsedEvidenceData, PartData, SectionData, StructuredDocumentData, TableBlockData, TableRowData, TextBlockData)
+from app.Domain.Evidence.Enums import AttachmentLocationKind, EvidenceKind, PartKind
 from app.Domain.Evidence.Exceptions import InvalidEvidenceError
 from app.Support.text import slug, unique
 
 HEADING_SIZE = 1.15          # a heading is at least 15% bigger than the body text
 HEADING_MAX_LENGTH = 100     # a longer bold line is a bold paragraph, not a heading
 PARAGRAPH_GAP = 0.8          # a gap bigger than 0.8 x the letter size starts a new paragraph
-MAX_DEPTH = 3                # how deep we follow PDFs embedded in PDFs
 FORM_FIELD_TYPES = {"/Tx": "text", "/Btn": "button", "/Ch": "choice", "/Sig": "signature"}
 
 
@@ -45,13 +46,11 @@ class SectionStart(NamedTuple):
 
 
 class PdfEvidenceInputParser(EvidenceInputParser):
+    kind = EvidenceKind.PDF
     extensions = (".pdf",)
 
-    def parse(self, data: bytes, file_name: str) -> ParsedEvidence:
-        return self._parse(data, Path(file_name).name, folder="", depth=0)
-
-    def _parse(self, data: bytes, name: str, folder: str, depth: int) -> ParsedEvidence:
-        # `folder` puts the files of an embedded PDF in their own folder, so names never clash.
+    def parse(self, data: bytes, file_name: str, folder: str = "") -> ParsedEvidenceData:
+        name = Path(file_name).name
         try:
             reader = PdfReader(io.BytesIO(data))
             pdf = pdfplumber.open(io.BytesIO(data))
@@ -71,26 +70,27 @@ class PdfEvidenceInputParser(EvidenceInputParser):
 
         bookmarks = self._bookmarks(reader)
         sections_from, starts = self._section_starts(bookmarks, pages)
-        attachments = self._attachments(reader, folder, depth, assets, warnings)
+        metadata = self._metadata(reader)
 
         document = StructuredDocumentData(
+            kind=EvidenceKind.PDF,
             file=name,
             sha256=hashlib.sha256(data).hexdigest(),
-            page_count=len(pages),
-            metadata=self._metadata(reader),
+            size_bytes=len(data),
+            title=metadata.get("title") or _first_heading(pages),
+            metadata=metadata,
             outline=[OutlineEntryData(title=b.title, level=b.level, page=b.page or None) for b in bookmarks],
             sections_from=sections_from,
             sections=self._sections(starts, pages, sections_from),
-            pages=pages,
+            parts=pages,
             form_fields=self._form_fields(reader),
-            attachments=attachments,
             warnings=warnings,
         )
-        return ParsedEvidence(document=document, assets=assets)
+        return ParsedEvidenceData(document=document, assets=assets, found=self._embedded_files(reader, warnings))
 
     # --- One page ------------------------------------------------------------------------------
 
-    def _page(self, page, reader: PdfReader, body_size: float, folder: str, assets: Dict[str, bytes]) -> PageData:
+    def _page(self, page, reader: PdfReader, body_size: float, folder: str, assets: Dict[str, bytes]) -> PartData:
         # Tables are read first and cut out of the page, so their text is not read again as paragraphs.
         tables = page.find_tables()
         text_page = page
@@ -107,14 +107,23 @@ class PdfEvidenceInputParser(EvidenceInputParser):
         for index, block in enumerate(blocks, 1):
             block.id = f"p{page.page_number}.b{index}"
 
-        return PageData(number=page.page_number, width=round(page.width, 1), height=round(page.height, 1),
+        # Table rows get their ids now that the table's own id is known.
+        for block in blocks:
+            if block.type == "table":
+                for number, row in enumerate(block.rows):
+                    row.id = f"{block.id}.r{number}"
+
+        return PartData(id=f"p{page.page_number}", kind=PartKind.PAGE, number=page.page_number,
+                        width=round(page.width, 1), height=round(page.height, 1),
                         scanned=self._is_scan(page, blocks), blocks=blocks, links=self._links(page))
 
     @staticmethod
     def _table(table) -> TableBlockData:
+        # extract() gives the text of table.rows in the same order, so each row keeps its box.
         rows = []
-        for row in table.extract():
-            rows.append([" ".join((cell or "").split()) for cell in row])
+        for row, cells in zip(table.rows, table.extract()):
+            rows.append(TableRowData(id="", cells=[" ".join((cell or "").split()) for cell in cells],
+                                     bbox=_round(row.bbox)))
         return TableBlockData(id="", rows=rows, bbox=_round(table.bbox))
 
     def _text_blocks(self, lines: List[dict], body_size: float) -> List[TextBlockData]:
@@ -176,7 +185,9 @@ class PdfEvidenceInputParser(EvidenceInputParser):
                 continue
             file = f"{folder}images/p{page.page_number}_{number}{Path(picture.name).suffix}"
             assets[file] = picture.data
-            blocks.append(ImageBlockData(id="", file=file, bbox=box))
+            width, height = image.get("srcsize") or (None, None)     # the picture's own size in pixels
+            blocks.append(ImageBlockData(id="", file=file, sha256=hashlib.sha256(picture.data).hexdigest(),
+                                         width=_pixels(width), height=_pixels(height), bbox=box))
         return blocks
 
     @staticmethod
@@ -231,7 +242,7 @@ class PdfEvidenceInputParser(EvidenceInputParser):
         return found
 
     @staticmethod
-    def _section_starts(bookmarks: List[SectionStart], pages: List[PageData]):
+    def _section_starts(bookmarks: List[SectionStart], pages: List[PartData]):
         # Bookmarks are the author's own sections, so they win. Without them, headings; without those, pages.
         starts = [b for b in bookmarks if b.page]
         if starts:
@@ -242,19 +253,19 @@ class PdfEvidenceInputParser(EvidenceInputParser):
         if starts:
             return "headings", starts
 
-        return "pages", [SectionStart(page.number, 0.0, f"Page {page.number}", 1) for page in pages]
+        return "parts", [SectionStart(page.number, 0.0, f"Page {page.number}", 1) for page in pages]
 
     @staticmethod
-    def _sections(starts: List[SectionStart], pages: List[PageData], sections_from: str) -> Dict[str, SectionData]:
+    def _sections(starts: List[SectionStart], pages: List[PartData], sections_from: str) -> Dict[str, SectionData]:
         # Each block belongs to the last section that starts above it. Blocks before the first section
         # go to "front_matter".
         used: Dict[str, int] = {}
         keys = []
         for start in starts:
-            key = f"page_{start.page}" if sections_from == "pages" else slug(start.title)
+            key = f"page_{start.page}" if sections_from == "parts" else slug(start.title)
             keys.append(unique(key, used))
 
-        sections = {key: SectionData(title=start.title, level=start.level, page=start.page, blocks=[])
+        sections = {key: SectionData(title=start.title, level=start.level, part=f"p{start.page}", blocks=[])
                     for key, start in zip(keys, starts)}
         front_matter: List[str] = []
 
@@ -268,7 +279,7 @@ class PdfEvidenceInputParser(EvidenceInputParser):
 
         if not front_matter:
             return sections
-        front = SectionData(title="Front matter", level=0, page=1, blocks=front_matter)
+        front = SectionData(title="Front matter", level=0, part="p1", blocks=front_matter)
         return {"front_matter": front, **sections}
 
     # --- The rest of the document --------------------------------------------------------------
@@ -292,31 +303,20 @@ class PdfEvidenceInputParser(EvidenceInputParser):
             fields.append(FormFieldData(name=name, type=FORM_FIELD_TYPES.get(field.get("/FT"), "other"), value=value))
         return fields
 
-    def _attachments(self, reader: PdfReader, folder: str, depth: int, assets: Dict[str, bytes],
-                     warnings: List[str]) -> List[AttachmentData]:
-        # Every embedded file is saved. An embedded PDF is also parsed, the same way as its parent.
-        attachments = []
-        for number, item in enumerate(reader.attachment_list, 1):
-            name, data = str(item.name), bytes(item.content or b"")
-            file = f"{folder}attachments/{number}_{name}"
-            assets[file] = data
-            document = None
-            if name.lower().endswith(".pdf") and depth < MAX_DEPTH:
-                document = self._embedded(data, name, f"{folder}attachments/{number}_{Path(name).stem}/",
-                                          depth, assets, warnings)
-            attachments.append(AttachmentData(name=name, file=file, size_bytes=len(data), document=document))
-        return attachments
-
-    def _embedded(self, data: bytes, name: str, folder: str, depth: int, assets: Dict[str, bytes],
-                  warnings: List[str]) -> Optional[StructuredDocumentData]:
-        # A broken embedded PDF is a warning, not a failure of the whole file.
+    @staticmethod
+    def _embedded_files(reader: PdfReader, warnings: List[str]) -> List[FoundAttachmentData]:
+        # The files embedded in the PDF are handed back; ParseEvidence saves and parses them.
         try:
-            parsed = self._parse(data, name, folder, depth + 1)
-        except InvalidEvidenceError as exc:
-            warnings.append(f"embedded file {name}: {exc}")
-            return None
-        assets.update(parsed.assets)
-        return parsed.document
+            items = list(reader.attachment_list)
+        except Exception as exc:
+            warnings.append(f"the list of embedded files cannot be read ({exc})")
+            return []
+
+        found = []
+        for index, item in enumerate(items, 1):
+            location = AttachmentLocationData(kind=AttachmentLocationKind.PDF_EMBEDDED, index=index)
+            found.append(FoundAttachmentData(name=str(item.name), data=bytes(item.content or b""), location=location))
+        return found
 
 
 def _paragraph(lines: List[dict]) -> List[TextBlockData]:
@@ -336,6 +336,18 @@ def _section_of(keys: List[str], starts: List[SectionStart], page: int, top: flo
             break
         found = key
     return found
+
+
+def _first_heading(pages: List[PartData]) -> Optional[str]:
+    for page in pages:
+        for block in page.blocks:
+            if block.type == "heading":
+                return block.text
+    return None
+
+
+def _pixels(value) -> Optional[int]:
+    return int(value) if value else None
 
 
 def _letter_size(line: dict) -> float:

@@ -26,9 +26,10 @@ metadata (title, author, ...) with lower-case keys and empty values left out.
 - **THEN** the JSON has `metadata.author` with its value
 
 ### Requirement: Blocks per page in reading order
-Each page SHALL list its blocks from top to bottom. A block is a heading, a paragraph, a
-table or an image, with a box `[x0, top, x1, bottom]` in points from the top-left corner and
-an id `p<page>.b<n>` (page 3, block 2 is `p3.b2`).
+Each page SHALL be a part of kind `page` and list its blocks from top to bottom. A block is a
+heading, a paragraph, a table or an image, with a box `[x0, top, x1, bottom]` in points from
+the top-left corner and an id `p<page>.b<n>` (page 3, block 2 is `p3.b2`). The JSON follows
+contract `kct.evidence-structure/3`.
 
 #### Scenario: Block ids
 - **WHEN** page 3 has a heading above a paragraph
@@ -106,17 +107,22 @@ value; a ticked box has the value of its state without the leading `/`.
 - **THEN** it is listed with type `button` and value `Yes`
 
 ### Requirement: Embedded files
-Files embedded in the PDF SHALL be saved as `attachments/<n>_<name>`. An embedded PDF SHALL
-also be parsed the same way, up to 3 levels deep, and nested under its attachment. A broken
-embedded PDF MUST give a warning, not a failure of the whole file.
+Files embedded in the PDF SHALL be saved as `attachments/<id>_<name>` and listed with the
+shared attachment shape (`location.kind: pdf_embedded`). Each embedded file SHALL be parsed by
+the parser of its type (not only PDFs), following the rules of `evidence-nested-attachments`.
+A broken embedded file MUST give `parsed: false` with a reason, not a failure of the whole file.
 
 #### Scenario: Embedded PDF
 - **WHEN** a PDF has an approval PDF embedded
 - **THEN** the attachment holds the approval's own parsed document
 
+#### Scenario: Embedded email
+- **WHEN** a PDF has an Outlook message embedded
+- **THEN** the attachment holds the email's parsed document with its sender and body
+
 #### Scenario: Broken embedded PDF
 - **WHEN** an embedded PDF cannot be read
-- **THEN** the parent is still parsed and `warnings` names the embedded file
+- **THEN** the parent is still parsed and the attachment has `parsed: false` with the error as reason
 
 ### Requirement: Unreadable files
 A file that is not a readable PDF SHALL raise `InvalidEvidenceError` naming the file.

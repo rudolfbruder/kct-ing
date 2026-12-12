@@ -63,8 +63,13 @@ class BigQueryMigratorTest(unittest.TestCase):
         names = [f.stem for f in sorted(MIGRATIONS.glob("*.sql"))]
         self.assertEqual(names[:3], ["001_create_cases_table", "002_create_test_steps_table",
                                      "003_create_test_plans_table"])
+        # A migration makes a table, or adds columns to one; it never drops anything.
         for file in MIGRATIONS.glob("*.sql"):
             sql = file.read_text()
+            self.assertNotIn("DROP ", sql.upper(), file.name)
+            if "ALTER TABLE" in sql:
+                self.assertIn("ADD COLUMN IF NOT EXISTS", sql, file.name)
+                continue
             self.assertIn("CREATE TABLE IF NOT EXISTS `{dataset}.", sql, file.name)
             self.assertIn("CLUSTER BY case_id", sql, file.name)
 

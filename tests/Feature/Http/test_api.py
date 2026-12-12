@@ -31,14 +31,14 @@ class ApiTest(unittest.TestCase):
                          ["KC-0472/EV-07.pdf"])
         parsed = self.client.post("/api/v1/evidence/parse", json={"case_id": "KC-0472", "path": "KC-0472/EV-07.pdf"})
         self.assertEqual(parsed.status_code, 200, parsed.text)
-        self.assertEqual(parsed.json()["document"]["schema"], "kct.evidence-structure/2")
+        self.assertEqual(parsed.json()["document"]["schema"], "kct.evidence-structure/3")
         results = self.client.get("/api/v1/evidence/results/KC-0472").json()
         self.assertEqual([r["file"] for r in results], ["KC-0472/EV-07.pdf"])
 
     def test_error_codes(self) -> None:
         missing = self.client.post("/api/v1/evidence/parse", json={"case_id": "KC-1", "path": "KC-1/x.pdf"})
         self.assertEqual(missing.status_code, 404)
-        other = self.client.post("/api/v1/evidence/parse", json={"case_id": "KC-1", "path": "KC-1/x.xlsx"})
+        other = self.client.post("/api/v1/evidence/parse", json={"case_id": "KC-1", "path": "KC-1/x.pptx"})
         self.assertEqual(other.status_code, 415)
 
 

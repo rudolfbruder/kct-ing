@@ -10,6 +10,7 @@ from unittest import mock
 
 from app.Domain.Evidence.Agents.parsing_agent_tools import ParsingAgentTools
 from app.Support.config import settings
+from tests.factories import MsgFactory
 from tests.sample_pdf import sample_pdf
 from tests.support import clean_settings, evidence_domain
 
@@ -28,7 +29,7 @@ class ParsingAgentToolsTest(unittest.TestCase):
 
     def test_domains_cases_and_case_status(self) -> None:
         self.assertEqual(self.tools.list_domains(), {"domains": [
-            {"domain": "IAM", "cases": 2, "pdfs": 3, "summary": "0 ✅ parsed, 3 ⬜ not parsed"}]})
+            {"domain": "IAM", "cases": 2, "files": 3, "summary": "0 ✅ parsed, 3 ⬜ not parsed"}]})
         self.assertEqual([c["case_id"] for c in self.tools.list_cases("IAM")["cases"]], ["KC-1", "KC-2"])
         status = self.tools.case_status("IAM", "KC-1")
         self.assertEqual(status["summary"], "0 ✅ parsed, 2 ⬜ not parsed")
@@ -55,7 +56,18 @@ class ParsingAgentToolsTest(unittest.TestCase):
         with mock.patch.object(self.evidence.storage, "uri", lambda path: f"gs://kct/{path}"):
             status = self.tools.case_status("IAM", "KC-1")
         self.assertEqual(status["folder_link"], "https://console.cloud.google.com/storage/browser/kct/IAM/KC-1/")
-        self.assertEqual(status["files"][0]["pdf_link"], "https://storage.cloud.google.com/kct/IAM/KC-1/EV-07.pdf")
+        self.assertEqual(status["files"][0]["file_link"], "https://storage.cloud.google.com/kct/IAM/KC-1/EV-07.pdf")
+
+    def test_case_status_and_map_show_what_is_inside(self) -> None:
+        self.evidence.storage.write("IAM/KC-3/EV-21.msg", MsgFactory().make())
+        self.tools.parse_case("IAM", "KC-3", confirmed=True)
+        [email] = self.tools.case_status("IAM", "KC-3")["files"]
+        self.assertEqual((email["icon"], email["kind"], email["title"]),
+                         ("✅", "email", "RE: Evidence request KC-0472 (SAMPLE)"))
+        self.assertEqual((email["files_inside"], email["not_readable_inside"]), (2, 0))
+        tree = self.tools.case_map("IAM", "KC-3")["map"]
+        self.assertIn("a1  CHG-881_SAMPLE.pdf", tree)
+        self.assertIn("a2  Approval: remove access of jdoe (CHG-881).msg", tree)
 
     def test_download_by_file_name(self) -> None:
         self.tools.parse_case("IAM", "KC-1", confirmed=True)
@@ -71,7 +83,7 @@ class ParsingAgentToolsTest(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec("google.adk"), "google-adk is not installed")
 class ParsingAgentTest(unittest.TestCase):
-    def test_the_agent_offers_the_five_tools(self) -> None:
+    def test_the_agent_offers_the_six_tools(self) -> None:
         from google.adk.tools import FunctionTool
 
         from app.Domain.Evidence.Agents.parsing_agent import parsing_agent
@@ -82,7 +94,8 @@ class ParsingAgentTest(unittest.TestCase):
         for tool in agent.tools:
             declaration = FunctionTool(tool)._get_declaration()
             declarations[declaration.name] = declaration
-        self.assertEqual(sorted(declarations), ["case_status", "download", "list_cases", "list_domains", "parse_case"])
+        self.assertEqual(sorted(declarations), ["case_map", "case_status", "download", "list_cases", "list_domains",
+                                               "parse_case"])
         schema = declarations["parse_case"].parameters_json_schema
         self.assertEqual(schema["required"], ["domain", "case_id"])              # self is not a parameter
         self.assertIn("confirmed", schema["properties"])

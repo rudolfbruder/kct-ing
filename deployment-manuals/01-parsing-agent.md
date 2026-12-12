@@ -41,7 +41,6 @@ Every "copy" below is `cp "$Z/<path>" <ING path>` (make the folder first with `m
 | `tests/Feature/Evidence/test_parse_case.py` | tests |
 | `tests/Feature/Evidence/Agents/__init__.py`, `.../test_parsing_agent_tools.py` | tests |
 | `tests/Unit/Support/test_links.py` | tests |
-| `openspec/changes/parsing-agent/` (whole folder) | the spec of this change |
 
 After copying, fix in each copied file:
 - **Imports** to the ING layout.
@@ -241,7 +240,6 @@ The copied tests use `tests/support.py` (`clean_settings`, `evidence_domain`) an
 ```bash
 python -m unittest discover tests            # all green; the agent test is skipped without google-adk
 python scripts/run_notebooks.py              # every notebook, incl. 02_evidence_results
-openspec validate --all --strict             # if openspec is installed
 python -c "import agents.kct_parsing.agent as a; print([t.__name__ for t in a.root_agent.tools])"
 # -> ['list_domains', 'list_cases', 'case_status', 'parse_case', 'download']
 ```

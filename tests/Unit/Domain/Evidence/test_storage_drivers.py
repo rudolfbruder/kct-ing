@@ -14,6 +14,7 @@ from app.Domain.Evidence.Parsers.Pdf.pdf_evidence_input_parser import PdfEvidenc
 from app.Domain.Evidence.Services.bigquery_parse_result_repository import BigQueryParseResultRepository
 from app.Domain.Evidence.Services.gcs_evidence_storage import GcsEvidenceStorage
 from app.Domain.Evidence.Services.local_evidence_storage import LocalEvidenceStorage
+from app.Domain.Evidence.Services.document_summariser import DocumentSummariser
 from tests.sample_pdf import plain_pdf
 
 
@@ -21,7 +22,8 @@ def result(case_id: str = "KC-1") -> ParseResultData:
     document = PdfEvidenceInputParser().parse(plain_pdf(["Hello."]), "a.pdf").document
     return ParseResultData(case_id=case_id, file="KC-1/a.pdf", file_uri="gs://b/KC-1/a.pdf",
                            output_uri="gs://b/KC-1/a.structure/structure.json", sha256=document.sha256,
-                           parsed_at="2026-12-09T10:00:00+00:00", document=document)
+                           parsed_at="2026-12-09T10:00:00+00:00", document=document,
+                           summary=DocumentSummariser().summarise(document, "KC-1/a.pdf"))
 
 
 class GcsEvidenceStorageTest(unittest.TestCase):
@@ -70,16 +72,26 @@ class BigQueryParseResultRepositoryTest(unittest.TestCase):
         table_id, [row] = client.insert_rows_json.call_args.args
         self.assertEqual((table_id, row["case_id"], row["file"]), ("project.kct.evidences", "KC-1", "KC-1/a.pdf"))
         self.assertEqual(json.loads(row["document"])["file"], "a.pdf")
+        # The summary is columns of the row, not a nested object.
+        self.assertEqual((row["kind"], row["file_name"], row["has_attachments"], row["schema"]),
+                         ("pdf", "a.pdf", False, "kct.evidence-structure/3"))
+        self.assertNotIn("summary", row)
 
     def test_reads_the_rows_of_a_case(self) -> None:
         saved = result()
-        row = saved.model_dump(mode="json", by_alias=True)
+        row = saved.model_dump(mode="json", by_alias=True, exclude={"summary"})
         row.update(parsed_at=datetime(2026, 12, 9, 10, tzinfo=timezone.utc), document=json.dumps(row["document"]))
+        row.update(saved.summary.model_dump(mode="json", by_alias=True))
         client = mock.MagicMock()
         client.query.return_value.result.return_value = [row]
         repository = BigQueryParseResultRepository("project.kct", "evidences", client=client)
         self.assertEqual(repository.for_case("KC-1"), [saved])
         self.assertIn("@case_id", client.query.call_args.args[0])
+        # Only documents of version 3 and workbooks are read; rows of version 2 are not.
+        self.assertIn("`schema` IN UNNEST(@schemas)", client.query.call_args.args[0])
+        parameters = client.query.call_args.kwargs["job_config"].query_parameters
+        self.assertEqual(next(p.values for p in parameters if p.name == "schemas"),
+                         ["kct.evidence-structure/3", "kct.spreadsheet-structure/1"])
 
     def test_reads_the_newest_parse_of_every_file_without_the_json(self) -> None:
         row = {"case_id": "KC-1", "file": "KC-1/a.pdf", "output_uri": "gs://b/KC-1/a.structure/structure.json",

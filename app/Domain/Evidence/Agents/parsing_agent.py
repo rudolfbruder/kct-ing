@@ -1,5 +1,5 @@
 """The parsing agent: a chat in the console (adk run) or the browser (adk web) that lists the
-domains and cases of the bucket, says which PDFs are parsed, parses a case after the user
+domains and cases of the bucket, says which evidence files are parsed, parses a case after the user
 agrees, and gives a summary with icons and links.
 
     from app.Domain.Evidence.Agents.parsing_agent import parsing_agent
@@ -26,7 +26,8 @@ def parsing_agent(evidence: EvidenceDomain, config: Settings):
     return Agent(
         name="kct_parsing",
         model=config.agent_model,
-        description="Lists domains and cases, says which evidence PDFs are parsed, parses a case and gives links.",
+        description="Lists domains and cases, says which evidence files are parsed, parses a case, shows what is inside and gives links.",
         instruction=PROMPT.read_text(encoding="utf-8"),
-        tools=[tools.list_domains, tools.list_cases, tools.case_status, tools.parse_case, tools.download],
+        tools=[tools.list_domains, tools.list_cases, tools.case_status, tools.case_map, tools.parse_case,
+               tools.download],
     )

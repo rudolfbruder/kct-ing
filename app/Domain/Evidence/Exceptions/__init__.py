@@ -15,3 +15,7 @@ class EvidenceNotFound(LookupError):
 
 class StorageConfigurationError(RuntimeError):
     """The bucket or BigQuery settings are missing or wrong."""
+
+
+class InvalidLocator(ValueError):
+    """An address of evidence that does not follow the grammar (see LocatorData)."""

@@ -1,16 +1,18 @@
-"""EvidenceParsers: the parser for a file, picked by its extension.
+"""EvidenceParsers: the parser for a kind of file (Laravel: a factory that picks a strategy).
 
-    parsers = EvidenceParsers([PdfEvidenceInputParser()])      built once in app/Providers/
-    parsers.for_file("EV-07.pdf")                                 the parser, or UnsupportedEvidence
+    parsers = EvidenceParsers([PdfEvidenceInputParser(), WordEvidenceInputParser(), ...])
+    parsers.supports("EV-07.pdf")                 can an evidence file with this name be parsed?
+    parsers.for_kind(EvidenceKind.EMAIL)          the email parser, or UnsupportedEvidence
 
-A new kind of file (Word, Excel, email) gets its own EvidenceInputParser, added to the list
-in app/Providers/evidence_service_provider.py.
+Built once in app/Providers/evidence_service_provider.py. A new kind of file gets its own
+EvidenceInputParser, added to the list there.
 """
 from __future__ import annotations
 
-from typing import List
+from typing import List, Optional
 
 from app.Domain.Evidence.Contracts.evidence_input_parser import EvidenceInputParser
+from app.Domain.Evidence.Enums import EvidenceKind
 from app.Domain.Evidence.Exceptions import UnsupportedEvidence
 
 
@@ -18,12 +20,21 @@ class EvidenceParsers:
     def __init__(self, parsers: List[EvidenceInputParser]) -> None:
         self.parsers = list(parsers)
 
-    def supports(self, file_name: str) -> bool:
-        return any(p.supports(file_name) for p in self.parsers)
+    def extensions(self) -> List[str]:
+        return sorted({extension for parser in self.parsers for extension in parser.extensions})
 
-    def for_file(self, file_name: str) -> EvidenceInputParser:
+    def supports(self, file_name: str) -> bool:
+        return any(parser.supports(file_name) for parser in self.parsers)
+
+    def find(self, kind: EvidenceKind) -> Optional[EvidenceInputParser]:
         for parser in self.parsers:
-            if parser.supports(file_name):
+            if parser.kind == kind:
                 return parser
-        kinds = ", ".join(sorted({e for p in self.parsers for e in p.extensions}))
-        raise UnsupportedEvidence(f"{file_name}: no parser for this kind of file yet (parsed: {kinds})")
+        return None
+
+    def for_kind(self, kind: EvidenceKind, file_name: str = "") -> EvidenceInputParser:
+        parser = self.find(kind)
+        if parser is None:
+            raise UnsupportedEvidence(f"{file_name or kind.label()}: no parser for a {kind.label()} yet "
+                                      f"(parsed: {', '.join(self.extensions())})")
+        return parser

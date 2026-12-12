@@ -24,6 +24,11 @@ class ParsedFileData(BaseModel):
     file: str                          # "KC-0472/EV-07.pdf"
     output_uri: str                    # gs://bucket/KC-0472/EV-07.structure/structure.json
     parsed_at: str                     # UTC, ISO 8601
+    # From the summary; empty for files parsed before the summary existed.
+    kind: Optional[str] = None         # pdf, word, email
+    title: Optional[str] = None
+    attachment_count: Optional[int] = None
+    not_parsed_count: Optional[int] = None
 
 
 class FileStatusData(BaseModel):
@@ -33,6 +38,10 @@ class FileStatusData(BaseModel):
     file_uri: str                      # gs://bucket/KC-0472/EV-07.pdf
     parsed_at: Optional[str] = None    # None: never parsed
     output_uri: Optional[str] = None
+    kind: Optional[str] = None         # what the last parse found: pdf, word, email
+    title: Optional[str] = None
+    attachment_count: Optional[int] = None
+    not_parsed_count: Optional[int] = None
 
     @property
     def parsed(self) -> bool:

@@ -20,10 +20,13 @@ Tests mirror `app/`, Laravel style:
 tests/
   support.py                         evidence_domain(folder), clean_settings(folder), ROOT
   sample_pdf.py                      the sample PDF (reportlab + pypdf); fake data only
+  factories/                         fake Word (DocxFactory), Outlook (MsgFactory), .eml (EmlFactory) and Excel
+                                     (XlsxFactory) files, with pictures, tables, fields and files inside; fake data only
   Unit/Domain/Evidence/
     Parsers/Pdf/test_pdf_evidence_input_parser.py
+    Parsers/Spreadsheet/test_spreadsheet_evidence_input_parser.py   the fake workbook, cell by cell
     test_storage_drivers.py          bucket and BigQuery with fake Google clients
-    test_evidence_structure_contract.py   the JSON Schema file matches the DTOs
+    test_evidence_structure_contract.py   the JSON Schema files match the DTOs (python scripts/write_contracts.py)
   Feature/
     Evidence/test_parse_evidence.py  the action on a temporary folder
     Http/test_api.py                 the API (FastAPI TestClient)
@@ -40,5 +43,6 @@ test folder has an `__init__.py` (unittest discovery needs it).
   (`tests.support.evidence_domain`), or pass a `mock.MagicMock()` client to the Google drivers.
 - **Never use the developer's settings.** Wrap code that reads `settings()` or `boot()` in
   `clean_settings(tmp)`, and clear `boot` (`boot.cache_clear()`) when the test boots the app.
-- **Only fake PDFs.** Add what a test needs to `tests/sample_pdf.py`; no PDF files in git.
+- **Only fake evidence.** Add what a test needs to `tests/sample_pdf.py` or `tests/factories/`;
+  no PDF, Word, email or Excel files in git. Every fake file is made in code when the test runs.
 - Assert on values from `tests/sample_pdf.py` (`GRID_ROWS`, `TICKET_URL`, ...), not on copies.

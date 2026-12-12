@@ -1,0 +1,1834 @@
+{
+  "$defs": {
+    "AttachmentData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EvidenceKind"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "File"
+        },
+        "size_bytes": {
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sha256"
+        },
+        "location": {
+          "$ref": "#/$defs/AttachmentLocationData"
+        },
+        "path": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Path",
+          "type": "array"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "parsed": {
+          "title": "Parsed",
+          "type": "boolean"
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NotParsedReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "document": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/StructuredDocumentData"
+                },
+                {
+                  "$ref": "#/$defs/SpreadsheetDocumentData"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Document"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "file",
+        "size_bytes",
+        "sha256",
+        "location",
+        "path",
+        "source",
+        "parsed"
+      ],
+      "title": "AttachmentData",
+      "type": "object"
+    },
+    "AttachmentLocationData": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/AttachmentLocationKind"
+        },
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        },
+        "block": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Block"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        },
+        "sheet": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sheet"
+        },
+        "anchor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anchor"
+        }
+      },
+      "required": [
+        "kind",
+        "index"
+      ],
+      "title": "AttachmentLocationData",
+      "type": "object"
+    },
+    "AttachmentLocationKind": {
+      "enum": [
+        "pdf_embedded",
+        "email_attachment",
+        "word_embedded",
+        "word_linked",
+        "word_imported",
+        "spreadsheet_embedded",
+        "spreadsheet_linked"
+      ],
+      "title": "AttachmentLocationKind",
+      "type": "string"
+    },
+    "CellCommentData": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "title": "Author",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "author",
+        "text"
+      ],
+      "title": "CellCommentData",
+      "type": "object"
+    },
+    "CellData": {
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "number_format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Number Format"
+        },
+        "formula": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formula"
+        },
+        "merged": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Merged"
+        },
+        "bold": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bold"
+        },
+        "fill": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fill"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellCommentData"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "link": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Link"
+        }
+      },
+      "required": [
+        "ref",
+        "text"
+      ],
+      "title": "CellData",
+      "type": "object"
+    },
+    "CommentData": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "title": "Author",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "block": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Block"
+        }
+      },
+      "required": [
+        "author",
+        "text",
+        "block"
+      ],
+      "title": "CommentData",
+      "type": "object"
+    },
+    "CoverageData": {
+      "additionalProperties": false,
+      "description": "What the parser captured, and what it could not read: run over many files, it shows gaps.",
+      "properties": {
+        "cells": {
+          "title": "Cells",
+          "type": "integer"
+        },
+        "captured": {
+          "title": "Captured",
+          "type": "integer"
+        },
+        "images": {
+          "title": "Images",
+          "type": "integer"
+        },
+        "unreadable_images": {
+          "title": "Unreadable Images",
+          "type": "integer"
+        },
+        "in_cell_images": {
+          "title": "In Cell Images",
+          "type": "integer"
+        },
+        "embedded_files": {
+          "title": "Embedded Files",
+          "type": "integer"
+        },
+        "charts": {
+          "title": "Charts",
+          "type": "integer"
+        },
+        "hidden_sheets": {
+          "title": "Hidden Sheets",
+          "type": "integer"
+        },
+        "not_understood": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Not Understood",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cells",
+        "captured",
+        "images",
+        "unreadable_images",
+        "in_cell_images",
+        "embedded_files",
+        "charts",
+        "hidden_sheets"
+      ],
+      "title": "CoverageData",
+      "type": "object"
+    },
+    "EmailHeaderData": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PersonData"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "to": {
+          "items": {
+            "$ref": "#/$defs/PersonData"
+          },
+          "title": "To",
+          "type": "array"
+        },
+        "cc": {
+          "items": {
+            "$ref": "#/$defs/PersonData"
+          },
+          "title": "Cc",
+          "type": "array"
+        },
+        "bcc": {
+          "items": {
+            "$ref": "#/$defs/PersonData"
+          },
+          "title": "Bcc",
+          "type": "array"
+        },
+        "subject": {
+          "default": "",
+          "title": "Subject",
+          "type": "string"
+        },
+        "sent_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sent At"
+        },
+        "received_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Received At"
+        },
+        "message_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Id"
+        },
+        "in_reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "In Reply To"
+        },
+        "importance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Importance"
+        }
+      },
+      "title": "EmailHeaderData",
+      "type": "object"
+    },
+    "EvidenceKind": {
+      "enum": [
+        "pdf",
+        "word",
+        "email",
+        "spreadsheet",
+        "presentation",
+        "image",
+        "old_office",
+        "encrypted",
+        "archive",
+        "text",
+        "other"
+      ],
+      "title": "EvidenceKind",
+      "type": "string"
+    },
+    "FieldBlockData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "field",
+          "default": "field",
+          "title": "Type",
+          "type": "string"
+        },
+        "control": {
+          "$ref": "#/$defs/FieldControl"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bbox"
+        }
+      },
+      "required": [
+        "id",
+        "control",
+        "label"
+      ],
+      "title": "FieldBlockData",
+      "type": "object"
+    },
+    "FieldControl": {
+      "enum": [
+        "checkbox",
+        "dropdown",
+        "date",
+        "text"
+      ],
+      "title": "FieldControl",
+      "type": "string"
+    },
+    "FormFieldData": {
+      "additionalProperties": false,
+      "description": "A field of a fillable PDF form (Word controls are field blocks in the text instead).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "value"
+      ],
+      "title": "FormFieldData",
+      "type": "object"
+    },
+    "GridBlockData": {
+      "additionalProperties": false,
+      "description": "Filled cells close together (a form, a list of labels and values), cut off by empty rows.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "grid",
+          "default": "grid",
+          "title": "Type",
+          "type": "string"
+        },
+        "range": {
+          "title": "Range",
+          "type": "string"
+        },
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/CellData"
+          },
+          "title": "Cells",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "range",
+        "cells"
+      ],
+      "title": "GridBlockData",
+      "type": "object"
+    },
+    "ImageBlockData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "image",
+          "default": "image",
+          "title": "Type",
+          "type": "string"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "File"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "alt_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alt Text"
+        },
+        "icon": {
+          "default": false,
+          "title": "Icon",
+          "type": "boolean"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bbox"
+        }
+      },
+      "required": [
+        "id",
+        "file"
+      ],
+      "title": "ImageBlockData",
+      "type": "object"
+    },
+    "LinkData": {
+      "additionalProperties": false,
+      "properties": {
+        "uri": {
+          "title": "Uri",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bbox"
+        }
+      },
+      "required": [
+        "uri",
+        "text"
+      ],
+      "title": "LinkData",
+      "type": "object"
+    },
+    "NotParsedReason": {
+      "enum": [
+        "no_parser",
+        "picture",
+        "too_deep",
+        "too_big",
+        "seen_before",
+        "encrypted",
+        "old_office",
+        "linked",
+        "broken"
+      ],
+      "title": "NotParsedReason",
+      "type": "string"
+    },
+    "OutlineEntryData": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "level": {
+          "title": "Level",
+          "type": "integer"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Page"
+        }
+      },
+      "required": [
+        "title",
+        "level",
+        "page"
+      ],
+      "title": "OutlineEntryData",
+      "type": "object"
+    },
+    "PartData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/PartKind"
+        },
+        "number": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Number"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "scanned": {
+          "default": false,
+          "title": "Scanned",
+          "type": "boolean"
+        },
+        "blocks": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TextBlockData"
+              },
+              {
+                "$ref": "#/$defs/TableBlockData"
+              },
+              {
+                "$ref": "#/$defs/ImageBlockData"
+              },
+              {
+                "$ref": "#/$defs/FieldBlockData"
+              }
+            ]
+          },
+          "title": "Blocks",
+          "type": "array"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/LinkData"
+          },
+          "title": "Links",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "blocks"
+      ],
+      "title": "PartData",
+      "type": "object"
+    },
+    "PartKind": {
+      "enum": [
+        "page",
+        "body",
+        "header",
+        "footer"
+      ],
+      "title": "PartKind",
+      "type": "string"
+    },
+    "PersonData": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "address": {
+          "title": "Address",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "address"
+      ],
+      "title": "PersonData",
+      "type": "object"
+    },
+    "SectionData": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "level": {
+          "title": "Level",
+          "type": "integer"
+        },
+        "part": {
+          "title": "Part",
+          "type": "string"
+        },
+        "blocks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "level",
+        "part",
+        "blocks"
+      ],
+      "title": "SectionData",
+      "type": "object"
+    },
+    "SheetData": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "visible",
+            "hidden",
+            "very_hidden"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "used_range": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Used Range"
+        },
+        "merged": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Merged",
+          "type": "array"
+        },
+        "hidden_rows": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Hidden Rows",
+          "type": "array"
+        },
+        "hidden_columns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Hidden Columns",
+          "type": "array"
+        },
+        "conditional_formats": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditional Formats",
+          "type": "array"
+        },
+        "blocks": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "field": "#/$defs/SheetFieldBlockData",
+                "grid": "#/$defs/GridBlockData",
+                "heading": "#/$defs/SheetHeadingBlockData",
+                "image": "#/$defs/SheetImageBlockData",
+                "table": "#/$defs/SheetTableBlockData",
+                "textbox": "#/$defs/TextBoxBlockData"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/SheetHeadingBlockData"
+              },
+              {
+                "$ref": "#/$defs/GridBlockData"
+              },
+              {
+                "$ref": "#/$defs/SheetTableBlockData"
+              },
+              {
+                "$ref": "#/$defs/SheetImageBlockData"
+              },
+              {
+                "$ref": "#/$defs/TextBoxBlockData"
+              },
+              {
+                "$ref": "#/$defs/SheetFieldBlockData"
+              }
+            ]
+          },
+          "title": "Blocks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "index",
+        "state"
+      ],
+      "title": "SheetData",
+      "type": "object"
+    },
+    "SheetFieldBlockData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "field",
+          "default": "field",
+          "title": "Type",
+          "type": "string"
+        },
+        "control": {
+          "$ref": "#/$defs/FieldControl"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked"
+        },
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "control",
+        "label",
+        "ref"
+      ],
+      "title": "SheetFieldBlockData",
+      "type": "object"
+    },
+    "SheetHeadingBlockData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "heading",
+          "default": "heading",
+          "title": "Type",
+          "type": "string"
+        },
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "merged": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Merged"
+        }
+      },
+      "required": [
+        "id",
+        "ref",
+        "text"
+      ],
+      "title": "SheetHeadingBlockData",
+      "type": "object"
+    },
+    "SheetImageBlockData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "image",
+          "default": "image",
+          "title": "Type",
+          "type": "string"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "format": {
+          "title": "Format",
+          "type": "string"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "anchor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anchor"
+        },
+        "alt_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alt Text"
+        },
+        "in_cell": {
+          "default": false,
+          "title": "In Cell",
+          "type": "boolean"
+        },
+        "readable": {
+          "default": true,
+          "title": "Readable",
+          "type": "boolean"
+        },
+        "icon": {
+          "default": false,
+          "title": "Icon",
+          "type": "boolean"
+        },
+        "cropped": {
+          "default": false,
+          "title": "Cropped",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "file",
+        "sha256",
+        "format"
+      ],
+      "title": "SheetImageBlockData",
+      "type": "object"
+    },
+    "SheetTableBlockData": {
+      "additionalProperties": false,
+      "description": "An Excel table (Insert > Table), or an area too long to be a form (a data export).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "table",
+          "default": "table",
+          "title": "Type",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "range": {
+          "title": "Range",
+          "type": "string"
+        },
+        "header_row": {
+          "title": "Header Row",
+          "type": "integer"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "row_count": {
+          "title": "Row Count",
+          "type": "integer"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/SheetTableRowData"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "rows_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rows File"
+        }
+      },
+      "required": [
+        "id",
+        "range",
+        "header_row",
+        "columns",
+        "row_count",
+        "rows"
+      ],
+      "title": "SheetTableBlockData",
+      "type": "object"
+    },
+    "SheetTableRowData": {
+      "additionalProperties": false,
+      "properties": {
+        "row": {
+          "title": "Row",
+          "type": "integer"
+        },
+        "cells": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cells",
+          "type": "array"
+        }
+      },
+      "required": [
+        "row",
+        "cells"
+      ],
+      "title": "SheetTableRowData",
+      "type": "object"
+    },
+    "SpreadsheetDocumentData": {
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "kct.spreadsheet-structure/1",
+          "default": "kct.spreadsheet-structure/1",
+          "title": "Schema",
+          "type": "string"
+        },
+        "kind": {
+          "const": "spreadsheet",
+          "default": "spreadsheet",
+          "title": "Kind",
+          "type": "string"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Title"
+        },
+        "metadata": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Metadata",
+          "type": "object"
+        },
+        "sheets": {
+          "items": {
+            "$ref": "#/$defs/SheetData"
+          },
+          "title": "Sheets",
+          "type": "array"
+        },
+        "coverage": {
+          "$ref": "#/$defs/CoverageData"
+        },
+        "attachments": {
+          "items": {
+            "$ref": "#/$defs/AttachmentData"
+          },
+          "title": "Attachments",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "file",
+        "sha256",
+        "size_bytes",
+        "title",
+        "metadata",
+        "sheets",
+        "coverage"
+      ],
+      "title": "SpreadsheetDocumentData",
+      "type": "object"
+    },
+    "StructuredDocumentData": {
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "default": "kct.evidence-structure/3",
+          "title": "Schema",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EvidenceKind"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Title"
+        },
+        "metadata": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Metadata",
+          "type": "object"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EmailHeaderData"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "outline": {
+          "items": {
+            "$ref": "#/$defs/OutlineEntryData"
+          },
+          "title": "Outline",
+          "type": "array"
+        },
+        "sections_from": {
+          "enum": [
+            "bookmarks",
+            "headings",
+            "parts"
+          ],
+          "title": "Sections From",
+          "type": "string"
+        },
+        "sections": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SectionData"
+          },
+          "title": "Sections",
+          "type": "object"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/PartData"
+          },
+          "title": "Parts",
+          "type": "array"
+        },
+        "form_fields": {
+          "items": {
+            "$ref": "#/$defs/FormFieldData"
+          },
+          "title": "Form Fields",
+          "type": "array"
+        },
+        "comments": {
+          "items": {
+            "$ref": "#/$defs/CommentData"
+          },
+          "title": "Comments",
+          "type": "array"
+        },
+        "attachments": {
+          "items": {
+            "$ref": "#/$defs/AttachmentData"
+          },
+          "title": "Attachments",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "file",
+        "sha256",
+        "size_bytes",
+        "title",
+        "metadata",
+        "sections_from",
+        "sections",
+        "parts"
+      ],
+      "title": "StructuredDocumentData",
+      "type": "object"
+    },
+    "TableBlockData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "table",
+          "default": "table",
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/TableRowData"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bbox"
+        }
+      },
+      "required": [
+        "id",
+        "rows"
+      ],
+      "title": "TableBlockData",
+      "type": "object"
+    },
+    "TableRowData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "cells": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cells",
+          "type": "array"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bbox"
+        }
+      },
+      "required": [
+        "id",
+        "cells"
+      ],
+      "title": "TableRowData",
+      "type": "object"
+    },
+    "TextBlockData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "heading",
+            "paragraph",
+            "list_item"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Level"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bbox"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "text"
+      ],
+      "title": "TextBlockData",
+      "type": "object"
+    },
+    "TextBoxBlockData": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "textbox",
+          "default": "textbox",
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "anchor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anchor"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "TextBoxBlockData",
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/StructuredDocumentData"
+}

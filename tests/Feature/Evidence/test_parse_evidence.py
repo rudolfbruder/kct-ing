@@ -33,7 +33,10 @@ class ParseEvidenceTest(unittest.TestCase):
         self.assertEqual(json.loads((output / "structure.json").read_text())["file"], "EV-07.pdf")
         for image in result.document.blocks("image"):
             self.assertTrue((output / image.file).is_file())
-        self.assertTrue((output / "attachments" / "1_approval_SAMPLE.pdf").is_file())
+        self.assertTrue((output / "attachments" / "a1_approval_SAMPLE.pdf").is_file())
+        self.assertTrue((output / "attachments" / "a2_note_SAMPLE.txt").is_file())
+        approval = result.document.attachments[0]
+        self.assertIn("EXC-2026-031", approval.document.blocks("paragraph")[0].text)
         self.assertEqual(self.evidence.queries.results("KC-0472"), [result])
         self.assertEqual(self.evidence.queries.results("KC-1"), [])
 
